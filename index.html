@@ -266,7 +266,12 @@
       { name: "Нұрсұлтан Төлеуов", id: "ST-2026-002" },
       { name: "Мадина Оспанова", id: "ST-2026-003" },
       { name: "Ерасыл Мұратұлы", id: "ST-2026-004" },
-      { name: "Диана Сағындық", id: "ST-2026-005" }
+      { name: "Диана Сағындық", id: "ST-2026-005" },
+      { name: "Әлихан Нұрланов", id: "ST-2026-006" },
+      { name: "Аружан Ермекова", id: "ST-2026-007" },
+      { name: "Данияр Сейітов", id: "ST-2026-008" },
+      { name: "Аяулым Бекова", id: "ST-2026-009" },
+      { name: "Мирас Жұмабек", id: "ST-2026-010" }
     ];
 
     const hasFirebase = !FIREBASE_DB_URL.includes("YOUR-PROJECT-ID");
@@ -389,12 +394,18 @@
     }
 
     async function fetchRawStudentsList() {
+      // Firebase оқуға рұқсат бермесе немесе желі қатесі болса,
+      // журнал бос қалмайды: жергілікті сақталған жазбаларды қолданамыз.
       if (hasFirebase) {
-        const res = await fetch(`${FIREBASE_DB_URL}/sessions/${SESSION_ID}/students.json?t=${Date.now()}`);
-        if (!res.ok) throw new Error("Firebase байланыс қатесі");
-        const obj = await res.json();
-        if (!obj || typeof obj !== "object") return [];
-        return Object.entries(obj).map(([key, val]) => ({ ...val, _key: key })).reverse();
+        try {
+          const res = await fetch(`${FIREBASE_DB_URL}/sessions/${SESSION_ID}/students.json?t=${Date.now()}`);
+          if (!res.ok) throw new Error("Firebase оқу рұқсаты жоқ немесе байланыс қатесі");
+          const obj = await res.json();
+          if (!obj || typeof obj !== "object") return [];
+          return Object.entries(obj).map(([key, val]) => ({ ...val, _key: key })).reverse();
+        } catch (err) {
+          console.warn("Firebase қолжетімсіз. Жергілікті тізім көрсетіледі:", err);
+        }
       }
 
       try {
