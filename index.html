@@ -277,6 +277,36 @@
     const hasFirebase = !FIREBASE_DB_URL.includes("YOUR-PROJECT-ID");
     const LOCAL_KEY = `qr_att_students_${SESSION_ID}`;
     const SETTINGS_KEY = `qr_att_settings_${SESSION_ID}`;
+    let firebaseLastError = "";
+
+    // Firebase Realtime Database REST сұраныстары: оқу/жазу қатесін жасырмайды.
+    async function firebaseRequest(path, options = {}) {
+      const url = `${FIREBASE_DB_URL}/${path}.json`;
+      let response;
+      try {
+        response = await fetch(url, {
+          ...options,
+          headers: { "Content-Type": "application/json", ...(options.headers || {}) }
+        });
+      } catch {
+        throw new Error("Firebase серверіне қосылу мүмкін болмады. Интернет байланысын және Database URL мекенжайын тексеріңіз.");
+      }
+
+      const raw = await response.text();
+      let data = null;
+      try { data = raw ? JSON.parse(raw) : null; } catch { data = raw; }
+
+      if (!response.ok || (data && typeof data === "object" && data.error)) {
+        const detail = data && typeof data === "object" && data.error
+          ? data.error
+          : (typeof data === "string" ? data : response.statusText);
+        if (response.status === 401 || response.status === 403) {
+          throw new Error(`Firebase рұқсат бермеді (${response.status}). Realtime Database → Rules бөліміндегі оқу/жазу ережелерін тексеріңіз. Толығырақ: ${detail}`);
+        }
+        throw new Error(`Firebase қатесі (${response.status}): ${detail || "Белгісіз қате"}`);
+      }
+      return data;
+    }
 
     const broadcastChannel = typeof BroadcastChannel !== "undefined"
       ? new BroadcastChannel(`qr_att_channel_${SESSION_ID}`)
@@ -394,17 +424,15 @@
     }
 
     async function fetchRawStudentsList() {
-      // Firebase оқуға рұқсат бермесе немесе желі қатесі болса,
-      // журнал бос қалмайды: жергілікті сақталған жазбаларды қолданамыз.
       if (hasFirebase) {
         try {
-          const res = await fetch(`${FIREBASE_DB_URL}/sessions/${SESSION_ID}/students.json?t=${Date.now()}`);
-          if (!res.ok) throw new Error("Firebase оқу рұқсаты жоқ немесе байланыс қатесі");
-          const obj = await res.json();
+          const obj = await firebaseRequest(`sessions/${SESSION_ID}/students`);
+          firebaseLastError = "";
           if (!obj || typeof obj !== "object") return [];
           return Object.entries(obj).map(([key, val]) => ({ ...val, _key: key })).reverse();
         } catch (err) {
-          console.warn("Firebase қолжетімсіз. Жергілікті тізім көрсетіледі:", err);
+          firebaseLastError = err.message || "Firebase оқу қатесі";
+          console.warn(firebaseLastError);
         }
       }
 
@@ -483,29 +511,25 @@
       };
 
       if (hasFirebase) {
-        const res = await fetch(`${FIREBASE_DB_URL}/sessions/${SESSION_ID}/students.json?t=${Date.now()}`);
-        if (!res.ok) throw new Error("Firebase оқу қатесі");
-        const existingObj = await res.json();
+        // Серверден қайта тексеру қайталама тіркелуді болдырмайды.
+        const existingObj = await firebaseRequest(`sessions/${SESSION_ID}/students`);
         const foundEntry = existingObj
           ? Object.entries(existingObj).find(([, val]) => normalizeId(val.id) === normId)
           : null;
 
         if (foundEntry) {
           const [key] = foundEntry;
-          const patchRes = await fetch(`${FIREBASE_DB_URL}/sessions/${SESSION_ID}/students/${key}.json`, {
+          await firebaseRequest(`sessions/${SESSION_ID}/students/${key}`, {
             method: "PATCH",
-            headers: { "Content-Type": "application/json" },
             body: JSON.stringify(record)
           });
-          if (!patchRes.ok) throw new Error("Firebase жаңарту қатесі");
         } else {
-          const postRes = await fetch(`${FIREBASE_DB_URL}/sessions/${SESSION_ID}/students.json`, {
+          await firebaseRequest(`sessions/${SESSION_ID}/students`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
             body: JSON.stringify(record)
           });
-          if (!postRes.ok) throw new Error("Firebase жазу қатесі");
         }
+        firebaseLastError = "";
         notifyStudentsUpdated();
         return { record, evalRes };
       }
@@ -545,31 +569,33 @@
       };
 
       if (hasFirebase) {
-        const res = await fetch(`${FIREBASE_DB_URL}/sessions/${SESSION_ID}/students.json?t=${Date.now()}`);
-        const obj = res.ok ? await res.json() : null;
+        const obj = await firebaseRequest(`sessions/${SESSION_ID}/students`);
         const foundEntry = obj
           ? Object.entries(obj).find(([, val]) => normalizeId(val.id) === normId)
           : null;
 
         if (foundEntry) {
           const [key, val] = foundEntry;
-          await fetch(`${FIREBASE_DB_URL}/sessions/${SESSION_ID}/students/${key}.json`, {
+          await firebaseRequest(`sessions/${SESSION_ID}/students/${key}`, {
             method: "PATCH",
-            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
+              name: finalName,
+              id: normId,
               status: newStatus,
-              time: newStatus === "absent" ? "—" : (val.time && val.time !== "—" ? val.time : nowTimeStr()),
+              time: newStatus === "absent"
+                ? "—"
+                : (val.time && val.time !== "—" ? val.time : nowTimeStr()),
               method: "Оқытушы",
               lateByMin: 0
             })
           });
         } else {
-          await fetch(`${FIREBASE_DB_URL}/sessions/${SESSION_ID}/students.json`, {
+          await firebaseRequest(`sessions/${SESSION_ID}/students`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
             body: JSON.stringify(recordPayload)
           });
         }
+        firebaseLastError = "";
         notifyStudentsUpdated();
         return;
       }
@@ -993,7 +1019,9 @@
           document.getElementById("stat-rate").textContent = `${rate}% уақытылы`;
 
           refreshCounter += 1;
-          syncInfo.textContent = `Жаңартылды #${refreshCounter} (${nowTimeStr()}) · Қатаң режим`;
+          syncInfo.textContent = firebaseLastError
+            ? `Firebase қатесі: ${firebaseLastError} · Жергілікті тізім көрсетілуде`
+            : `Жаңартылды #${refreshCounter} (${nowTimeStr()}) · Firebase байланысы бар`;
         } catch (err) {
           syncInfo.textContent = `Жаңарту қатесі: ${err.message || "белгісіз қате"}`;
         } finally {
@@ -1009,8 +1037,13 @@
         const studentId = e.target.dataset.id;
         const studentName = e.target.dataset.name;
         const newStatus = e.target.value;
-        await setStudentStatusManual(studentId, studentName, newStatus);
-        await renderJournal(true);
+        try {
+          await setStudentStatusManual(studentId, studentName, newStatus);
+          await renderJournal(true);
+        } catch (err) {
+          syncInfo.textContent = `Статусты сақтау қатесі: ${err.message || "белгісіз қате"}`;
+          await renderJournal(false);
+        }
       });
 
       refreshBtn.addEventListener("click", () => {
@@ -1018,8 +1051,15 @@
       });
 
       resetAbsentBtn.addEventListener("click", async () => {
-        await resetAllToAbsent();
-        await renderJournal(true);
+        resetAbsentBtn.disabled = true;
+        try {
+          await resetAllToAbsent();
+          await renderJournal(true);
+        } catch (err) {
+          syncInfo.textContent = `Тізімді жаңарту қатесі: ${err.message || "белгісіз қате"}`;
+        } finally {
+          resetAbsentBtn.disabled = false;
+        }
       });
 
       if (broadcastChannel) {
