@@ -148,31 +148,26 @@
     .btn-sm:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-sm.primary { background: #eff6ff; color: var(--primary-dark); border-color: #bfdbfe; }
     .btn-sm.warn { background: var(--warn-bg); color: var(--warn-text); border-color: #fde68a; }
-    .btn-sm.danger { background: var(--danger-bg); color: var(--danger-text); border-color: #fecaca; }
 
     .settings-box {
-      background: #f8fafc;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
+      background: #f8fafc; border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px;
     }
 
     .settings-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-bottom: 10px;
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 10px; margin-bottom: 10px;
     }
 
     .form-group { margin-bottom: 14px; }
     label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; color: var(--text); }
 
-    input, select {
+    input {
       width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1;
       font-size: 13px; color: var(--text); background: #fff; outline: none;
     }
 
-    input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
+    input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
 
     .btn {
       width: 100%; padding: 11px 16px; border: none; border-radius: 10px;
@@ -185,10 +180,6 @@
     .table-header {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
       gap: 12px; margin-bottom: 16px;
-    }
-
-    .toolbar-right {
-      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
     }
 
     .filter-pills { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -231,15 +222,6 @@
     .badge.late { background: var(--warn-bg); color: var(--warn-text); }
     .badge.absent { background: var(--danger-bg); color: var(--danger-text); }
 
-    .status-select {
-      padding: 6px 10px;
-      font-size: 12px;
-      font-weight: 600;
-      border-radius: 8px;
-      width: auto;
-      cursor: pointer;
-    }
-
     .student-page { max-width: 460px; margin: 24px auto; }
 
     .status-banner {
@@ -260,7 +242,7 @@
     const SESSION_ID = "lesson-cs402-today";
     const DURATION_SEC = 120;
 
-    // Топтың рұқсат етілген оқушылар тізімі (қатаң тіркелу осы ID және Аты-жөн бойынша тексеріледі)
+    // Топтың рұқсат етілген оқушылар тізімі
     const GROUP_ROSTER = [
       { name: "Айдана Қасымова", id: "ST-2026-001" },
       { name: "Нұрсұлтан Төлеуов", id: "ST-2026-002" },
@@ -274,14 +256,14 @@
       { name: "Мирас Жұмабек", id: "ST-2026-010" }
     ];
 
-    const hasFirebase = !FIREBASE_DB_URL.includes("YOUR-PROJECT-ID");
+    const hasFirebase = Boolean(FIREBASE_DB_URL && !FIREBASE_DB_URL.includes("YOUR-PROJECT-ID"));
     const LOCAL_KEY = `qr_att_students_${SESSION_ID}`;
     const SETTINGS_KEY = `qr_att_settings_${SESSION_ID}`;
     let firebaseLastError = "";
 
-    // Firebase Realtime Database REST сұраныстары: оқу/жазу қатесін жасырмайды.
     async function firebaseRequest(path, options = {}) {
-      const url = `${FIREBASE_DB_URL}/${path}.json`;
+      const cleanBase = FIREBASE_DB_URL.replace(/\/+$/, "");
+      const url = `${cleanBase}/${path}.json`;
       let response;
       try {
         response = await fetch(url, {
@@ -301,7 +283,7 @@
           ? data.error
           : (typeof data === "string" ? data : response.statusText);
         if (response.status === 401 || response.status === 403) {
-          throw new Error(`Firebase рұқсат бермеді (${response.status}). Realtime Database → Rules бөліміндегі оқу/жазу ережелерін тексеріңіз. Толығырақ: ${detail}`);
+          throw new Error(`Firebase рұқсат бермеді (${response.status}). Realtime Database → Rules бөлімінде оқу/жазу рұқсатын тексеріңіз: ${detail}`);
         }
         throw new Error(`Firebase қатесі (${response.status}): ${detail || "Белгісіз қате"}`);
       }
@@ -325,7 +307,7 @@
 
     function findRosterStudent(studentId) {
       const targetId = normalizeId(studentId);
-      return GROUP_ROSTER.find(st => normalizeId(st.id) === targetId) || null;
+      return GROUP_ROSTER.find((st) => normalizeId(st.id) === targetId) || null;
     }
 
     function nowTimeStr() {
@@ -335,7 +317,7 @@
 
     function addMinutesToTimeStr(hhmm, addMin) {
       const [h, m] = (hhmm || "09:00").split(":").map(Number);
-      const total = ((h * 60 + m + addMin) % (24 * 60) + (24 * 60)) % (24 * 60);
+      const total = (((h * 60 + m + addMin) % (24 * 60)) + 24 * 60) % (24 * 60);
       return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
     }
 
@@ -346,7 +328,7 @@
       return { startTime: start, endTime: end, graceMinutes: 5, forceLate: false };
     }
 
-    function loadSettings() {
+    function loadLocalSettings() {
       try {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
         return saved ? { ...getDefaultSettings(), ...saved } : getDefaultSettings();
@@ -355,8 +337,40 @@
       }
     }
 
-    function saveSettings(settings) {
+    function saveLocalSettings(settings) {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    }
+
+    async function fetchRemoteSettings() {
+      const localFallback = loadLocalSettings();
+      if (hasFirebase) {
+        try {
+          const remote = await firebaseRequest(`sessions/${SESSION_ID}/settings`);
+          firebaseLastError = "";
+          if (remote && typeof remote === "object") {
+            const merged = { ...localFallback, ...remote };
+            saveLocalSettings(merged);
+            return merged;
+          }
+        } catch (err) {
+          firebaseLastError = err.message || "Firebase баптау қатесі";
+        }
+      }
+      return localFallback;
+    }
+
+    async function saveRemoteSettings(newSettings) {
+      saveLocalSettings(newSettings);
+      if (hasFirebase) {
+        await firebaseRequest(`sessions/${SESSION_ID}/settings`, {
+          method: "PUT",
+          body: JSON.stringify(newSettings)
+        });
+        firebaseLastError = "";
+      }
+      if (broadcastChannel) {
+        broadcastChannel.postMessage({ type: "SETTINGS_UPDATED", at: Date.now() });
+      }
     }
 
     function isLessonEnded(settings) {
@@ -371,7 +385,7 @@
 
     function evaluateAttendanceStatus(settings) {
       if (settings.forceLate) {
-        return { status: "late", lateByMin: null };
+        return { status: "late", lateByMin: 1 };
       }
       const [sh, sm] = (settings.startTime || "09:00").split(":").map(Number);
       const now = new Date();
@@ -382,7 +396,7 @@
       const grace = Number(settings.graceMinutes) || 0;
 
       if (diffMin > grace) {
-        return { status: "late", lateByMin: diffMin };
+        return { status: "late", lateByMin: Math.max(1, diffMin) };
       }
       return { status: "present", lateByMin: 0 };
     }
@@ -392,7 +406,7 @@
         .trim()
         .split(/\s+/)
         .slice(0, 2)
-        .map(w => w[0]?.toUpperCase() || "")
+        .map((w) => w[0]?.toUpperCase() || "")
         .join("");
     }
 
@@ -405,15 +419,11 @@
       return `<span class="badge absent">Жоқ</span>`;
     }
 
-    function buildStudentUrl(token, settings) {
+    function buildStudentUrl(token) {
       const url = new URL(window.location.href);
       url.search = "";
       url.searchParams.set("page", "student");
       url.searchParams.set("token", token);
-      url.searchParams.set("start", settings.startTime);
-      url.searchParams.set("end", settings.endTime);
-      url.searchParams.set("grace", String(settings.graceMinutes));
-      if (settings.forceLate) url.searchParams.set("forceLate", "1");
       return url.toString();
     }
 
@@ -429,10 +439,9 @@
           const obj = await firebaseRequest(`sessions/${SESSION_ID}/students`);
           firebaseLastError = "";
           if (!obj || typeof obj !== "object") return [];
-          return Object.entries(obj).map(([key, val]) => ({ ...val, _key: key })).reverse();
+          return Object.entries(obj).map(([key, val]) => ({ ...val, _key: key }));
         } catch (err) {
           firebaseLastError = err.message || "Firebase оқу қатесі";
-          console.warn(firebaseLastError);
         }
       }
 
@@ -462,25 +471,27 @@
       for (const rec of recordedList) {
         const normId = normalizeId(rec.id);
         const rosterStudent = findRosterStudent(normId);
-        if (!rosterStudent) continue; // Тізімде жоқ ID-ді журналға кіргізбейміз
+        if (!rosterStudent) continue;
 
+        const validStatus = ["present", "late", "absent"].includes(rec.status) ? rec.status : "absent";
         map.set(normId, {
           name: rosterStudent.name,
           id: normId,
-          time: rec.time || "—",
-          method: rec.method || "Тізім",
-          status: rec.status || "absent",
-          lateByMin: rec.lateByMin || 0
+          time: validStatus === "absent" ? "—" : (rec.time || "—"),
+          method: validStatus === "absent" ? "Тізім" : (rec.method || "QR"),
+          status: validStatus,
+          lateByMin: validStatus === "late" ? Number(rec.lateByMin) || 1 : 0
         });
       }
 
       return Array.from(map.values());
     }
 
-    // Қатаң тіркелу функциясы: тек тізімдегі оқушы, бір рет қана, сабақ біткенше
-    async function submitStrictAttendance(rawName, rawId, scannedToken, settings) {
-      if (isLessonEnded(settings)) {
-        throw new Error(`Сабақ біту уақыты (${settings.endTime}) өтті. Тіркелу жабық.`);
+    async function submitStrictAttendance(rawName, rawId, scannedToken) {
+      const activeSettings = await fetchRemoteSettings();
+
+      if (isLessonEnded(activeSettings)) {
+        throw new Error(`Сабақ біту уақыты (${activeSettings.endTime}) өтті. Тіркелу жабық.`);
       }
 
       const normId = normalizeId(rawId);
@@ -494,12 +505,12 @@
       }
 
       const currentList = mergeWithRoster(await fetchRawStudentsList());
-      const existing = currentList.find(s => normalizeId(s.id) === normId);
+      const existing = currentList.find((s) => normalizeId(s.id) === normId);
       if (existing && (existing.status === "present" || existing.status === "late")) {
-        throw new Error(`${rosterStudent.name} (${normId}) уже тіркеліп қойған (${existing.time}). Қайта тіркелуге болмайды.`);
+        throw new Error(`${rosterStudent.name} (${normId}) тіркеліп қойған (${existing.time}). Қайта тіркелуге болмайды.`);
       }
 
-      const evalRes = evaluateAttendanceStatus(settings);
+      const evalRes = evaluateAttendanceStatus(activeSettings);
       const tStr = nowTimeStr();
       const record = {
         name: rosterStudent.name,
@@ -511,7 +522,6 @@
       };
 
       if (hasFirebase) {
-        // Серверден қайта тексеру қайталама тіркелуді болдырмайды.
         const existingObj = await firebaseRequest(`sessions/${SESSION_ID}/students`);
         const foundEntry = existingObj
           ? Object.entries(existingObj).find(([, val]) => normalizeId(val.id) === normId)
@@ -542,7 +552,7 @@
         list = [];
       }
 
-      const idx = list.findIndex(item => normalizeId(item.id) === normId);
+      const idx = list.findIndex((item) => normalizeId(item.id) === normId);
       if (idx >= 0) {
         list[idx] = { ...list[idx], ...record };
       } else {
@@ -553,122 +563,11 @@
       return { record, evalRes };
     }
 
-    async function setStudentStatusManual(studentId, studentName, newStatus) {
-      const normId = normalizeId(studentId);
-      const rosterStudent = findRosterStudent(normId);
-      const finalName = rosterStudent ? rosterStudent.name : ((studentName && String(studentName).trim()) || normId);
-      const timeVal = newStatus === "absent" ? "—" : nowTimeStr();
-
-      const recordPayload = {
-        name: finalName,
-        id: normId,
-        time: timeVal,
-        method: "Оқытушы",
-        status: newStatus,
-        lateByMin: 0
-      };
-
-      if (hasFirebase) {
-        const obj = await firebaseRequest(`sessions/${SESSION_ID}/students`);
-        const foundEntry = obj
-          ? Object.entries(obj).find(([, val]) => normalizeId(val.id) === normId)
-          : null;
-
-        if (foundEntry) {
-          const [key, val] = foundEntry;
-          await firebaseRequest(`sessions/${SESSION_ID}/students/${key}`, {
-            method: "PATCH",
-            body: JSON.stringify({
-              name: finalName,
-              id: normId,
-              status: newStatus,
-              time: newStatus === "absent"
-                ? "—"
-                : (val.time && val.time !== "—" ? val.time : nowTimeStr()),
-              method: "Оқытушы",
-              lateByMin: 0
-            })
-          });
-        } else {
-          await firebaseRequest(`sessions/${SESSION_ID}/students`, {
-            method: "POST",
-            body: JSON.stringify(recordPayload)
-          });
-        }
-        firebaseLastError = "";
-        notifyStudentsUpdated();
-        return;
-      }
-
-      let list = [];
-      try {
-        list = JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]");
-        if (!Array.isArray(list)) list = [];
-      } catch {
-        list = [];
-      }
-
-      const idx = list.findIndex(s => normalizeId(s.id) === normId);
-      if (idx >= 0) {
-        list[idx].id = normId;
-        list[idx].status = newStatus;
-        list[idx].method = "Оқытушы";
-        list[idx].lateByMin = 0;
-        list[idx].time = newStatus === "absent"
-          ? "—"
-          : (list[idx].time && list[idx].time !== "—" ? list[idx].time : nowTimeStr());
-      } else {
-        list.unshift(recordPayload);
-      }
-      localStorage.setItem(LOCAL_KEY, JSON.stringify(list));
-      notifyStudentsUpdated();
-    }
-
-    // Тізімді басынан бастау: барлық оқушы "Жоқ" күйіне қайтарылады
-    async function resetAllToAbsent() {
-      const resetList = GROUP_ROSTER.map(st => ({
-        name: st.name,
-        id: normalizeId(st.id),
-        time: "—",
-        method: "Тізім",
-        status: "absent",
-        lateByMin: 0
-      }));
-
-      if (hasFirebase) {
-        const objPayload = {};
-        resetList.forEach((item, index) => {
-          objPayload[`st_${index + 1}`] = item;
-        });
-        const res = await fetch(`${FIREBASE_DB_URL}/sessions/${SESSION_ID}/students.json`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(objPayload)
-        });
-        if (!res.ok) throw new Error("Firebase тазалау қатесі");
-        notifyStudentsUpdated();
-        return;
-      }
-
-      localStorage.setItem(LOCAL_KEY, JSON.stringify(resetList));
-      notifyStudentsUpdated();
-    }
-
     /* =======================================================
-       1. СТУДЕНТ БЕТІ (Қатаң тексеру)
+       1. СТУДЕНТ БЕТІ
        ======================================================= */
     if (isStudentPage) {
       const scannedToken = params.get("token") || "QR-001";
-      const def = loadSettings();
-      const urlSettings = {
-        startTime: params.get("start") || def.startTime,
-        endTime: params.get("end") || def.endTime,
-        graceMinutes: Number(params.get("grace") ?? def.graceMinutes),
-        forceLate: params.get("forceLate") === "1"
-      };
-
-      const ended = isLessonEnded(urlSettings);
-      const checkPreview = evaluateAttendanceStatus(urlSettings);
 
       document.getElementById("app").innerHTML = `
         <div class="student-page">
@@ -676,72 +575,100 @@
             <div class="brand" style="margin-bottom: 16px;">
               <div class="brand-logo">QR</div>
               <div>
-                <h1 style="font-size: 18px;">Сабаққа тіркелу (Қатаң)</h1>
-                <p>Уақыты: ${urlSettings.startTime} – ${urlSettings.endTime} (Рұқсат: ${urlSettings.graceMinutes} мин)</p>
+                <h1 style="font-size: 18px;">Сабаққа тіркелу</h1>
+                <p id="st-time-info">Уақыт жүктелуде...</p>
               </div>
             </div>
 
-            <div class="qr-link-box" style="margin-top: 0;">
-              <strong>Күйі:</strong> ${
-                ended
-                  ? `<span style="color:#b91c1c;">Сабақ аяқталды (${urlSettings.endTime}). Тіркелу жабық.</span>`
-                  : checkPreview.status === "late"
-                    ? `<span style="color:#b45309;">Кешігу уақыты басталды (Кешікті ретінде белгіленеді)</span>`
-                    : `<span style="color:#15803d;">Уақытылы (Қатысты ретінде белгіленеді)</span>`
-              }<br/>
-              <span style="color:var(--muted);">Тек тізімдегі ID мен Аты-жөн сәйкес болса ғана тіркеледі (1 рет).</span>
+            <div class="qr-link-box" id="st-status-box" style="margin-top: 0;">
+              Мәртебе тексерілуде...
             </div>
 
             <form id="student-form">
               <div class="form-group">
                 <label for="st-name">Аты-жөніңіз (тізімдегідей)</label>
-                <input id="st-name" type="text" placeholder="Мысалы: Айдана Қасымова" ${ended ? "disabled" : ""} required />
+                <input id="st-name" type="text" placeholder="Мысалы: Айдана Қасымова" required />
               </div>
               <div class="form-group">
                 <label for="st-id">Студенттік ID</label>
-                <input id="st-id" type="text" placeholder="Мысалы: ST-2026-001" ${ended ? "disabled" : ""} required />
+                <input id="st-id" type="text" placeholder="Мысалы: ST-2026-001" required />
               </div>
-              <button type="submit" class="btn" ${ended ? "disabled" : ""}>
-                ${ended ? "Сабақ аяқталған" : "Тіркелуді растау"}
-              </button>
+              <button type="submit" class="btn" id="st-submit-btn">Тіркелуді растау</button>
             </form>
 
-            <div id="banner" class="status-banner ${ended ? "err" : ""}">
-              ${ended ? `Сабақ біту уақыты (${urlSettings.endTime}) өтті. Тіркелу мүмкін емес.` : ""}
-            </div>
+            <div id="banner" class="status-banner"></div>
           </div>
         </div>
       `;
 
-      if (!ended) {
-        document.getElementById("student-form").addEventListener("submit", async (e) => {
-          e.preventDefault();
-          const banner = document.getElementById("banner");
-          const fullName = document.getElementById("st-name").value.trim();
-          const studentId = document.getElementById("st-id").value.trim();
+      async function syncStudentStatusBox() {
+        const s = await fetchRemoteSettings();
+        const ended = isLessonEnded(s);
+        const preview = evaluateAttendanceStatus(s);
 
-          try {
-            const { record, evalRes } = await submitStrictAttendance(fullName, studentId, scannedToken, urlSettings);
+        document.getElementById("st-time-info").textContent =
+          `Уақыты: ${s.startTime} – ${s.endTime} (Рұқсат: ${s.graceMinutes} мин)`;
 
-            if (evalRes.status === "late") {
-              banner.className = "status-banner warn";
-              banner.textContent = `${record.name} (${record.id}) ${record.time} уақытында «Кешікті» мәртебесімен тіркелді.`;
-            } else {
-              banner.className = "status-banner ok";
-              banner.textContent = `Қабылданды! ${record.name} (${record.id}) ${record.time} уақытында уақытылы тіркелді.`;
-            }
-            e.target.reset();
-          } catch (err) {
-            banner.className = "status-banner err";
-            banner.textContent = err.message || "Тіркелу қабылданбады.";
-          }
-        });
+        const box = document.getElementById("st-status-box");
+        const btn = document.getElementById("st-submit-btn");
+        const nameInp = document.getElementById("st-name");
+        const idInp = document.getElementById("st-id");
+
+        if (ended) {
+          box.innerHTML = `<strong style="color:#b91c1c;">Сабақ аяқталды (${s.endTime}). Тіркелу жабық.</strong>`;
+          btn.disabled = true;
+          btn.textContent = "Сабақ аяқталған";
+          nameInp.disabled = true;
+          idInp.disabled = true;
+        } else if (preview.status === "late") {
+          box.innerHTML = `<strong style="color:#b45309;">Кешігу уақыты / режимі («Кешікті» ретінде белгіленеді)</strong><br/><span style="color:var(--muted);">Тек тізімдегі ID мен Аты-жөн сәйкес болса ғана тіркеледі (1 рет).</span>`;
+          btn.disabled = false;
+          btn.textContent = "Тіркелуді растау";
+          nameInp.disabled = false;
+          idInp.disabled = false;
+        } else {
+          box.innerHTML = `<strong style="color:#15803d;">Уақытылы («Қатысты» ретінде белгіленеді)</strong><br/><span style="color:var(--muted);">Тек тізімдегі ID мен Аты-жөн сәйкес болса ғана тіркеледі (1 рет).</span>`;
+          btn.disabled = false;
+          btn.textContent = "Тіркелуді растау";
+          nameInp.disabled = false;
+          idInp.disabled = false;
+        }
       }
+
+      syncStudentStatusBox();
+      setInterval(syncStudentStatusBox, 4000);
+
+      document.getElementById("student-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const banner = document.getElementById("banner");
+        const fullName = document.getElementById("st-name").value.trim();
+        const studentId = document.getElementById("st-id").value.trim();
+
+        try {
+          const { record, evalRes } = await submitStrictAttendance(fullName, studentId, scannedToken);
+
+          if (evalRes.status === "late") {
+            banner.className = "status-banner warn";
+            banner.textContent = `${record.name} (${record.id}) ${record.time} уақытында «Кешікті» мәртебесімен тіркелді.`;
+          } else {
+            banner.className = "status-banner ok";
+            banner.textContent = `Қабылданды! ${record.name} (${record.id}) ${record.time} уақытында «Қатысты» мәртебесімен тіркелді.`;
+          }
+          e.target.reset();
+        } catch (err) {
+          banner.className = "status-banner err";
+          banner.textContent = err.message || "Тіркелу қабылданбады.";
+        }
+      });
     } else {
       /* =======================================================
          2. ОҚЫТУШЫ БЕТІ
          ======================================================= */
-      let settings = loadSettings();
+      let settings = loadLocalSettings();
+      let currentFilter = "all";
+      let currentToken = "";
+      let remainingSec = DURATION_SEC;
+      let latestMerged = [];
 
       document.getElementById("app").innerHTML = `
         <header class="topbar">
@@ -749,7 +676,7 @@
             <div class="brand-logo">QR</div>
             <div>
               <h1>QR-Қатысу Жүйесі</h1>
-              <p>Сабақ уақыты: <strong id="header-time-range">${settings.startTime} – ${settings.endTime}</strong> · Қатаң тіркелу</p>
+              <p>Сабақ уақыты: <strong id="header-time-range">${settings.startTime} – ${settings.endTime}</strong> · Автоматты мәртебе</p>
             </div>
           </div>
           <div class="session-meta">
@@ -766,19 +693,19 @@
             <div class="stat-sub" id="stat-attended-sub">0 студент келді</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Уақытылы келгені</div>
+            <div class="stat-label">Қатысты</div>
             <div class="stat-value" id="stat-present" style="color: var(--success-text);">0</div>
             <div class="stat-sub" id="stat-rate">0%</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Кешіккен студенттер</div>
+            <div class="stat-label">Кешікті</div>
             <div class="stat-value" id="stat-late" style="color: var(--warn-text);">0</div>
-            <div class="stat-sub">Уақытынан кеш сканерлеген</div>
+            <div class="stat-sub">Уақытынан кеш немесе кешігу режимі</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Келмегендер (Жоқ)</div>
+            <div class="stat-label">Жоқ</div>
             <div class="stat-value" id="stat-absent" style="color: var(--danger-text);">0</div>
-            <div class="stat-sub">Тіркелмеген / жоқ</div>
+            <div class="stat-sub">Әлі тіркелмеген</div>
           </div>
         </section>
 
@@ -831,298 +758,268 @@
                 <h2 class="card-title">Қатысу журналы</h2>
                 <p class="card-desc" style="margin-bottom: 0;" id="journal-sync-info">Тізім дайындалуда...</p>
               </div>
-              <div class="toolbar-right">
-                <button type="button" class="btn-sm primary" id="btn-refresh-list">↻ Тізімді жаңарту</button>
-                <button type="button" class="btn-sm danger" id="btn-reset-absent">Басынан «Жоқ» ету</button>
-                <div class="filter-pills" id="filter-pills">
-                  <button type="button" class="pill active" data-filter="all">Барлығы</button>
-                  <button type="button" class="pill" data-filter="present">Қатысты</button>
-                  <button type="button" class="pill" data-filter="late">Кешікті</button>
-                  <button type="button" class="pill" data-filter="absent">Жоқ</button>
-                </div>
+              <div class="filter-pills" id="filter-pills">
+                <button type="button" class="pill active" data-filter="all">Барлығы</button>
+                <button type="button" class="pill" data-filter="present">Қатысты</button>
+                <button type="button" class="pill" data-filter="late">Кешікті</button>
+                <button type="button" class="pill" data-filter="absent">Жоқ</button>
               </div>
             </div>
+
+            <div id="db-error-banner" class="status-banner err" style="margin-bottom: 14px;"></div>
 
             <div class="table-wrap">
               <table>
                 <thead>
                   <tr>
                     <th>Студент</th>
+                    <th>ID</th>
                     <th>Уақыты</th>
-                    <th>Тәсіл</th>
+                    <th>Тәсілі</th>
                     <th>Күйі</th>
-                    <th>Өзгерту</th>
                   </tr>
                 </thead>
-                <tbody id="log-body"></tbody>
+                <tbody id="attendance-tbody"></tbody>
               </table>
             </div>
           </section>
         </div>
       `;
 
-      let remainingSec = DURATION_SEC;
-      let currentFilter = "all";
-      let refreshCounter = 0;
+      function updateModeChip() {
+        const chip = document.getElementById("mode-chip");
+        const ended = isLessonEnded(settings);
+        const evalNow = evaluateAttendanceStatus(settings);
 
-      const qrContainer = document.getElementById("qrcode");
-      const qrIdLabel = document.getElementById("qr-id-label");
-      const qrUrlBox = document.getElementById("qr-url-box");
-      const openStudentBtn = document.getElementById("open-student-btn");
-      const timerFill = document.getElementById("timer-fill");
-      const timerText = document.getElementById("timer-text");
-      const logBody = document.getElementById("log-body");
-      const modeChip = document.getElementById("mode-chip");
-      const regenBtn = document.getElementById("btn-regen");
-      const refreshBtn = document.getElementById("btn-refresh-list");
-      const resetAbsentBtn = document.getElementById("btn-reset-absent");
-      const syncInfo = document.getElementById("journal-sync-info");
+        if (ended) {
+          chip.className = "chip ended";
+          chip.textContent = "● Сабақ аяқталды";
+        } else if (evalNow.status === "late") {
+          chip.className = "chip late-mode";
+          chip.textContent = settings.forceLate ? "● Кешігу режимі (Қолмен)" : "● Кешігу уақыты";
+        } else {
+          chip.className = "chip live";
+          chip.textContent = "● Тіркелу ашық";
+        }
+      }
 
-      function formatMMSS(sec) {
+      function updateLateButtonText() {
+        const btn = document.getElementById("btn-toggle-late");
+        btn.textContent = settings.forceLate ? "Қалыпты режимге өту" : "Кешігу режимін қосу";
+      }
+
+      function generateQr() {
+        const qrContainer = document.getElementById("qrcode");
+        const idLabel = document.getElementById("qr-id-label");
+        const urlBox = document.getElementById("qr-url-box");
+        const openBtn = document.getElementById("open-student-btn");
+        const regenBtn = document.getElementById("btn-regen");
+
+        document.getElementById("header-time-range").textContent = `${settings.startTime} – ${settings.endTime}`;
+        updateModeChip();
+        updateLateButtonText();
+
+        if (isLessonEnded(settings)) {
+          qrContainer.innerHTML = `<div class="qr-ended-box">Сабақ бітті (${settings.endTime}).<br/>QR өшірілді.</div>`;
+          idLabel.textContent = "Код: ЖАБЫҚ";
+          urlBox.textContent = `Сабақ біту уақыты (${settings.endTime}) өтті. Студенттер тіркеле алмайды.`;
+          openBtn.style.pointerEvents = "none";
+          openBtn.style.opacity = "0.5";
+          regenBtn.disabled = true;
+          return;
+        }
+
+        regenBtn.disabled = false;
+        openBtn.style.pointerEvents = "auto";
+        openBtn.style.opacity = "1";
+
+        currentToken = `QR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+        const studentUrl = buildStudentUrl(currentToken);
+
+        qrContainer.innerHTML = "";
+        new QRCode(qrContainer, {
+          text: studentUrl,
+          width: 160,
+          height: 160,
+          correctLevel: QRCode.CorrectLevel.M
+        });
+
+        idLabel.textContent = `Код: #${currentToken}`;
+        urlBox.textContent = studentUrl;
+        openBtn.href = studentUrl;
+        remainingSec = DURATION_SEC;
+      }
+
+      function formatSec(sec) {
         const m = String(Math.floor(sec / 60)).padStart(2, "0");
         const s = String(sec % 60).padStart(2, "0");
         return `${m}:${s}`;
       }
 
-      function syncSessionHeaderUI() {
-        settings = loadSettings();
-        document.getElementById("header-time-range").textContent = `${settings.startTime} – ${settings.endTime}`;
+      function renderStats(list) {
+        const total = list.length;
+        const present = list.filter((x) => x.status === "present").length;
+        const late = list.filter((x) => x.status === "late").length;
+        const absent = list.filter((x) => x.status === "absent").length;
+        const attended = present + late;
+        const rate = total > 0 ? Math.round((attended / total) * 100) : 0;
 
-        const ended = isLessonEnded(settings);
-        if (ended) {
-          modeChip.className = "chip ended";
-          modeChip.textContent = `● Сабақ аяқталды (${settings.endTime})`;
-          regenBtn.disabled = true;
-        } else if (settings.forceLate) {
-          modeChip.className = "chip late-mode";
-          modeChip.textContent = "● Кешігу режимі қосулы";
-          regenBtn.disabled = false;
-        } else {
-          modeChip.className = "chip live";
-          modeChip.textContent = "● Сабақ белсенді";
-          regenBtn.disabled = false;
-        }
+        document.getElementById("stat-total").textContent = String(total);
+        document.getElementById("stat-attended-sub").textContent = `${attended} студент келді`;
+        document.getElementById("stat-present").textContent = String(present);
+        document.getElementById("stat-rate").textContent = `${rate}% қатысу`;
+        document.getElementById("stat-late").textContent = String(late);
+        document.getElementById("stat-absent").textContent = String(absent);
       }
 
-      function updateTimerUI() {
-        if (isLessonEnded(settings)) {
-          timerFill.style.width = "0%";
-          timerFill.style.backgroundColor = "#ef4444";
-          timerText.style.color = "#b91c1c";
-          timerText.textContent = `Сабақ бітті (${settings.endTime}) — QR тоқтатылды`;
+      function renderTable(list) {
+        const tbody = document.getElementById("attendance-tbody");
+        const filtered = currentFilter === "all"
+          ? list
+          : list.filter((item) => item.status === currentFilter);
+
+        if (!filtered.length) {
+          tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted);">Бұл сүзгі бойынша жазба жоқ</td></tr>`;
           return;
         }
 
-        const pct = Math.max(0, (remainingSec / DURATION_SEC) * 100);
-        timerFill.style.width = `${pct}%`;
-
-        if (remainingSec <= 30) {
-          timerFill.style.backgroundColor = "#ef4444";
-          timerText.style.color = "#b91c1c";
-        } else if (remainingSec <= 60) {
-          timerFill.style.backgroundColor = "#f59e0b";
-          timerText.style.color = "#b45309";
-        } else {
-          timerFill.style.backgroundColor = "#2563eb";
-          timerText.style.color = "#1d4ed8";
-        }
-
-        timerText.textContent = `Жаңартуға дейін: ${formatMMSS(remainingSec)}`;
+        tbody.innerHTML = filtered.map((item) => `
+          <tr>
+            <td>
+              <div class="student-info">
+                <div class="avatar">${getInitials(item.name)}</div>
+                <div class="student-name">${item.name}</div>
+              </div>
+            </td>
+            <td><span class="student-id">${item.id}</span></td>
+            <td>${item.time}</td>
+            <td>${item.method}</td>
+            <td>${statusBadge(item.status, item.lateByMin)}</td>
+          </tr>
+        `).join("");
       }
 
-      function generateQR() {
-        remainingSec = DURATION_SEC;
-        syncSessionHeaderUI();
+      async function refreshJournal() {
+        const remoteSettings = await fetchRemoteSettings();
+        const prevForceLate = settings.forceLate;
+        const prevStart = settings.startTime;
+        const prevEnd = settings.endTime;
 
-        if (isLessonEnded(settings)) {
-          qrContainer.innerHTML = `<div class="qr-ended-box">Сабақ біту уақыты (${settings.endTime}) өтті. QR жабық.</div>`;
-          qrIdLabel.textContent = "Код: АЯҚТАЛДЫ";
-          qrUrlBox.textContent = "Сабақ біткеннен кейін жаңа QR жасалмайды.";
-          updateTimerUI();
-          return;
+        settings = remoteSettings;
+        document.getElementById("cfg-start").value = settings.startTime;
+        document.getElementById("cfg-end").value = settings.endTime;
+        document.getElementById("cfg-grace").value = settings.graceMinutes;
+
+        if (prevForceLate !== settings.forceLate || prevStart !== settings.startTime || prevEnd !== settings.endTime) {
+          generateQr();
+        } else {
+          updateModeChip();
+          updateLateButtonText();
         }
 
-        const rand = Math.random().toString(36).substring(2, 7).toUpperCase();
-        const d = new Date();
-        const hhmm = `${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}`;
-        const token = `ATT-${hhmm}-${rand}`;
-        const studentUrl = buildStudentUrl(token, settings);
+        const raw = await fetchRawStudentsList();
+        latestMerged = mergeWithRoster(raw);
+        renderStats(latestMerged);
+        renderTable(latestMerged);
 
-        qrContainer.innerHTML = "";
-        new QRCode(qrContainer, {
-          text: studentUrl,
-          width: 164,
-          height: 164,
-          colorDark: "#0f172a",
-          colorLight: "#ffffff",
-          correctLevel: QRCode.CorrectLevel.M
+        const errBanner = document.getElementById("db-error-banner");
+        const syncInfo = document.getElementById("journal-sync-info");
+
+        if (firebaseLastError) {
+          errBanner.style.display = "block";
+          errBanner.textContent = firebaseLastError;
+        } else {
+          errBanner.style.display = "none";
+          errBanner.textContent = "";
+        }
+
+        const sourceLabel = hasFirebase && !firebaseLastError ? "Firebase Realtime DB" : "Жергілікті жад (LocalStorage)";
+        syncInfo.textContent = `Дереккөз: ${sourceLabel} · Жаңартылды: ${nowTimeStr()}`;
+      }
+
+      document.getElementById("btn-regen").addEventListener("click", () => {
+        generateQr();
+      });
+
+      document.getElementById("btn-toggle-late").addEventListener("click", async () => {
+        const updated = { ...settings, forceLate: !settings.forceLate };
+        try {
+          await saveRemoteSettings(updated);
+          settings = updated;
+          generateQr();
+          await refreshJournal();
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+
+      document.getElementById("btn-save-cfg").addEventListener("click", async () => {
+        const startVal = document.getElementById("cfg-start").value;
+        const endVal = document.getElementById("cfg-end").value;
+        const graceVal = Number(document.getElementById("cfg-grace").value);
+        const updated = {
+          ...settings,
+          startTime: startVal || settings.startTime,
+          endTime: endVal || settings.endTime,
+          graceMinutes: Number.isNaN(graceVal) ? 0 : Math.max(0, Math.min(60, graceVal))
+        };
+        try {
+          await saveRemoteSettings(updated);
+          settings = updated;
+          generateQr();
+          await refreshJournal();
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+
+      document.querySelectorAll("#filter-pills .pill").forEach((pill) => {
+        pill.addEventListener("click", () => {
+          document.querySelectorAll("#filter-pills .pill").forEach((p) => p.classList.remove("active"));
+          pill.classList.add("active");
+          currentFilter = pill.getAttribute("data-filter") || "all";
+          renderTable(latestMerged);
         });
-
-        qrIdLabel.textContent = `Код: #${token}`;
-        qrUrlBox.textContent = studentUrl;
-        openStudentBtn.href = studentUrl;
-        updateTimerUI();
-      }
-
-      async function renderJournal(isManualRefresh = false) {
-        if (isManualRefresh) {
-          refreshBtn.disabled = true;
-          refreshBtn.textContent = "↻ Жаңартылуда...";
-        }
-
-        try {
-          const rawStudents = await fetchRawStudentsList();
-          const students = mergeWithRoster(rawStudents);
-
-          const filtered = currentFilter === "all"
-            ? students
-            : students.filter(s => s.status === currentFilter);
-
-          logBody.innerHTML = filtered.length
-            ? filtered.map(s => `
-                <tr>
-                  <td>
-                    <div class="student-info">
-                      <div class="avatar">${getInitials(s.name)}</div>
-                      <div>
-                        <div class="student-name">${s.name}</div>
-                        <div class="student-id">${s.id}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td>${s.time || "—"}</td>
-                  <td>${s.method || "—"}</td>
-                  <td>${statusBadge(s.status, s.lateByMin)}</td>
-                  <td>
-                    <select class="status-select" data-id="${s.id}" data-name="${String(s.name || "").replace(/"/g, "&quot;")}">
-                      <option value="present" ${s.status === "present" ? "selected" : ""}>Қатысты</option>
-                      <option value="late" ${s.status === "late" ? "selected" : ""}>Кешікті</option>
-                      <option value="absent" ${s.status === "absent" ? "selected" : ""}>Жоқ</option>
-                    </select>
-                  </td>
-                </tr>
-              `).join("")
-            : `<tr><td colspan="5" style="text-align:center; color:var(--muted);">Бұл сүзгі бойынша студент жоқ</td></tr>`;
-
-          const total = students.length;
-          const present = students.filter(s => s.status === "present").length;
-          const late = students.filter(s => s.status === "late").length;
-          const absent = students.filter(s => s.status === "absent").length;
-          const attendedCount = present + late;
-          const rate = total ? ((present / total) * 100).toFixed(1) : "0.0";
-
-          document.getElementById("stat-total").textContent = total;
-          document.getElementById("stat-attended-sub").textContent = `${attendedCount} студент келді`;
-          document.getElementById("stat-present").textContent = present;
-          document.getElementById("stat-late").textContent = late;
-          document.getElementById("stat-absent").textContent = absent;
-          document.getElementById("stat-rate").textContent = `${rate}% уақытылы`;
-
-          refreshCounter += 1;
-          syncInfo.textContent = firebaseLastError
-            ? `Firebase қатесі: ${firebaseLastError} · Жергілікті тізім көрсетілуде`
-            : `Жаңартылды #${refreshCounter} (${nowTimeStr()}) · Firebase байланысы бар`;
-        } catch (err) {
-          syncInfo.textContent = `Жаңарту қатесі: ${err.message || "белгісіз қате"}`;
-        } finally {
-          if (isManualRefresh) {
-            refreshBtn.disabled = false;
-            refreshBtn.textContent = "↻ Тізімді жаңарту";
-          }
-        }
-      }
-
-      logBody.addEventListener("change", async (e) => {
-        if (!e.target.classList.contains("status-select")) return;
-        const studentId = e.target.dataset.id;
-        const studentName = e.target.dataset.name;
-        const newStatus = e.target.value;
-        try {
-          await setStudentStatusManual(studentId, studentName, newStatus);
-          await renderJournal(true);
-        } catch (err) {
-          syncInfo.textContent = `Статусты сақтау қатесі: ${err.message || "белгісіз қате"}`;
-          await renderJournal(false);
-        }
-      });
-
-      refreshBtn.addEventListener("click", () => {
-        renderJournal(true);
-      });
-
-      resetAbsentBtn.addEventListener("click", async () => {
-        resetAbsentBtn.disabled = true;
-        try {
-          await resetAllToAbsent();
-          await renderJournal(true);
-        } catch (err) {
-          syncInfo.textContent = `Тізімді жаңарту қатесі: ${err.message || "белгісіз қате"}`;
-        } finally {
-          resetAbsentBtn.disabled = false;
-        }
       });
 
       if (broadcastChannel) {
-        broadcastChannel.onmessage = () => {
-          renderJournal(false);
+        broadcastChannel.onmessage = (msg) => {
+          if (msg.data?.type === "UPDATED" || msg.data?.type === "SETTINGS_UPDATED") {
+            refreshJournal();
+          }
         };
       }
 
+      generateQr();
+      refreshJournal();
+
       setInterval(() => {
-        const prevEnded = isLessonEnded(settings);
-        syncSessionHeaderUI();
-        const nowEnded = isLessonEnded(settings);
-
-        if (!prevEnded && nowEnded) {
-          generateQR();
-          return;
-        }
-
-        if (nowEnded) {
-          updateTimerUI();
+        updateModeChip();
+        if (isLessonEnded(settings)) {
+          const qrBox = document.getElementById("qrcode");
+          if (qrBox && !qrBox.querySelector(".qr-ended-box")) {
+            generateQr();
+          }
+          document.getElementById("timer-fill").style.width = "0%";
+          document.getElementById("timer-text").textContent = "Сабақ аяқталды";
           return;
         }
 
         remainingSec -= 1;
-        if (remainingSec < 0) {
-          generateQR();
-        } else {
-          updateTimerUI();
+        if (remainingSec <= 0) {
+          generateQr();
         }
+
+        const pct = Math.max(0, Math.min(100, (remainingSec / DURATION_SEC) * 100));
+        const fill = document.getElementById("timer-fill");
+        fill.style.width = `${pct}%`;
+        fill.style.backgroundColor = remainingSec <= 20 ? "var(--danger-text)" : "var(--primary)";
+        document.getElementById("timer-text").textContent = `Жаңартуға дейін: ${formatSec(remainingSec)}`;
       }, 1000);
 
-      setInterval(() => renderJournal(false), 3000);
-      window.addEventListener("storage", () => renderJournal(false));
-
-      regenBtn.addEventListener("click", generateQR);
-
-      document.getElementById("btn-save-cfg").addEventListener("click", () => {
-        settings.startTime = document.getElementById("cfg-start").value || settings.startTime;
-        settings.endTime = document.getElementById("cfg-end").value || settings.endTime;
-        settings.graceMinutes = Number(document.getElementById("cfg-grace").value) || 0;
-        saveSettings(settings);
-        generateQR();
-      });
-
-      document.getElementById("btn-toggle-late").addEventListener("click", (e) => {
-        settings.forceLate = !settings.forceLate;
-        saveSettings(settings);
-        syncSessionHeaderUI();
-        e.target.textContent = settings.forceLate ? "Қалыпты режимге өту" : "Кешігу режимін қосу";
-        generateQR();
-      });
-
-      document.querySelectorAll("#filter-pills .pill").forEach(btn => {
-        btn.addEventListener("click", () => {
-          document.querySelectorAll("#filter-pills .pill").forEach(b => b.classList.remove("active"));
-          btn.classList.add("active");
-          currentFilter = btn.dataset.filter;
-          renderJournal(false);
-        });
-      });
-
-      generateQR();
-      renderJournal(true);
+      setInterval(() => {
+        refreshJournal();
+      }, 3000);
     }
   </script>
 </body>
