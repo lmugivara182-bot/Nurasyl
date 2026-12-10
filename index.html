@@ -148,6 +148,7 @@
     .btn-sm:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-sm.primary { background: #eff6ff; color: var(--primary-dark); border-color: #bfdbfe; }
     .btn-sm.warn { background: var(--warn-bg); color: var(--warn-text); border-color: #fde68a; }
+    .btn-sm.danger { background: var(--danger-bg); color: var(--danger-text); border-color: #fecaca; }
 
     .settings-box {
       background: #f8fafc; border: 1px solid var(--border);
@@ -197,6 +198,10 @@
     .table-header {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
       gap: 12px; margin-bottom: 16px;
+    }
+
+    .table-actions {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
     }
 
     .filter-pills { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -340,15 +345,28 @@
       return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
     }
 
+    function parseHhMmToTodayDate(hhmm, baseDate = new Date()) {
+      if (!hhmm || typeof hhmm !== "string" || !hhmm.includes(":")) return null;
+      const [hStr, mStr] = hhmm.split(":");
+      const h = Number(hStr);
+      const m = Number(mStr);
+      if (Number.isNaN(h) || Number.isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+      return new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate(), h, m, 0, 0);
+    }
+
+    function formatDateToHhMm(dateObj) {
+      return `${String(dateObj.getHours()).padStart(2, "0")}:${String(dateObj.getMinutes()).padStart(2, "0")}`;
+    }
+
     function addMinutesToTimeStr(hhmm, addMin) {
-      const [h, m] = (hhmm || "09:00").split(":").map(Number);
-      const total = (((h * 60 + m + addMin) % (24 * 60)) + 24 * 60) % (24 * 60);
-      return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+      const base = parseHhMmToTodayDate(hhmm) || new Date();
+      const shifted = new Date(base.getTime() + addMin * 60000);
+      return formatDateToHhMm(shifted);
     }
 
     function getDefaultSettings() {
-      const d = new Date();
-      const start = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+      const now = new Date();
+      const start = formatDateToHhMm(now);
       const end = addMinutesToTimeStr(start, 50);
       return { startTime: start, endTime: end, graceMinutes: 5, forceLate: false };
     }
@@ -398,32 +416,45 @@
       }
     }
 
-    function isLessonEnded(settings) {
-      if (!settings.endTime) return false;
-      const [eh, em] = settings.endTime.split(":").map(Number);
-      if (Number.isNaN(eh) || Number.isNaN(em)) return false;
-      const now = new Date();
-      const end = new Date();
-      end.setHours(eh, em, 0, 0);
-      return now >= end;
+    function isLessonEnded(settings, now = new Date()) {
+      const endDate = parseHhMmToTodayDate(settings.endTime, now);
+      if (!endDate) return false;
+      return now.getTime() >= endDate.getTime();
     }
 
-    function evaluateAttendanceStatus(settings) {
+    function getGraceDeadlineDate(settings, now = new Date()) {
+      const startDate = parseHhMmToTodayDate(settings.startTime, now) || now;
+      const grace = Math.max(0, Number(settings.graceMinutes) || 0);
+      return new Date(startDate.getTime() + grace * 60000);
+    }
+
+    function formatOverdueDuration(diffMs) {
+      const totalSec = Math.max(1, Math.ceil(diffMs / 1000));
+      const min = Math.floor(totalSec / 60);
+      const sec = totalSec % 60;
+      if (min > 0 && sec > 0) return `${min} мин ${sec} сек`;
+      if (min > 0) return `${min} мин`;
+      return `${sec} сек`;
+    }
+
+    function evaluateAttendanceStatus(settings, now = new Date()) {
+      const deadline = getGraceDeadlineDate(settings, now);
+      const diffMs = now.getTime() - deadline.getTime();
+
+      if (diffMs > 0) {
+        const overdueMin = Math.max(1, Math.ceil(diffMs / 60000));
+        return {
+          status: "late",
+          lateByMin: overdueMin,
+          lateDurationText: formatOverdueDuration(diffMs)
+        };
+      }
+
       if (settings.forceLate) {
-        return { status: "late", lateByMin: 1 };
+        return { status: "late", lateByMin: 0, lateDurationText: "" };
       }
-      const [sh, sm] = (settings.startTime || "09:00").split(":").map(Number);
-      const now = new Date();
-      const start = new Date();
-      start.setHours(sh, sm, 0, 0);
 
-      const diffMin = Math.floor((now - start) / 60000);
-      const grace = Number(settings.graceMinutes) || 0;
-
-      if (diffMin > grace) {
-        return { status: "late", lateByMin: Math.max(1, diffMin) };
-      }
-      return { status: "present", lateByMin: 0 };
+      return { status: "present", lateByMin: 0, lateDurationText: "" };
     }
 
     function getInitials(name) {
@@ -435,11 +466,13 @@
         .join("");
     }
 
-    function statusBadge(status, lateByMin) {
+    function statusBadge(status, lateByMin, lateDurationText) {
       if (status === "present") return `<span class="badge present">Қатысты</span>`;
       if (status === "late") {
-        const extra = lateByMin ? ` (+${lateByMin} мин)` : "";
-        return `<span class="badge late">Кешікті${extra}</span>`;
+        const label = lateDurationText
+          ? ` (+${lateDurationText})`
+          : (lateByMin ? ` (+${lateByMin} мин)` : "");
+        return `<span class="badge late">Кешікті${label}</span>`;
       }
       return `<span class="badge absent">Жоқ</span>`;
     }
@@ -478,6 +511,18 @@
       }
     }
 
+    async function resetAllStudentsToAbsent() {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify([]));
+      if (hasFirebase) {
+        await firebaseRequest(`sessions/${SESSION_ID}/students`, {
+          method: "PUT",
+          body: JSON.stringify({})
+        });
+        firebaseLastError = "";
+      }
+      notifyStudentsUpdated();
+    }
+
     function mergeWithRoster(recordedList) {
       const map = new Map();
 
@@ -489,7 +534,8 @@
           time: "—",
           method: "Тізім",
           status: "absent",
-          lateByMin: 0
+          lateByMin: 0,
+          lateDurationText: ""
         });
       }
 
@@ -499,13 +545,18 @@
         if (!rosterStudent) continue;
 
         const validStatus = ["present", "late", "absent"].includes(rec.status) ? rec.status : "absent";
+        const parsedLateMin = validStatus === "late" ? Math.max(0, Number(rec.lateByMin) || 0) : 0;
+        const cleanDuration = validStatus === "late"
+          ? String(rec.lateDurationText || "").replace(/кешігу режимі/gi, "").trim()
+          : "";
         map.set(normId, {
           name: rosterStudent.name,
           id: normId,
           time: validStatus === "absent" ? "—" : (rec.time || "—"),
           method: validStatus === "absent" ? "Тізім" : (rec.method || "QR"),
           status: validStatus,
-          lateByMin: validStatus === "late" ? Number(rec.lateByMin) || 1 : 0
+          lateByMin: parsedLateMin,
+          lateDurationText: cleanDuration || (parsedLateMin > 0 ? `${parsedLateMin} мин` : "")
         });
       }
 
@@ -514,8 +565,9 @@
 
     async function submitStrictAttendance(rawName, rawId, scannedToken) {
       const activeSettings = await fetchRemoteSettings();
+      const now = new Date();
 
-      if (isLessonEnded(activeSettings)) {
+      if (isLessonEnded(activeSettings, now)) {
         throw new Error(`Сабақ біту уақыты (${activeSettings.endTime}) өтті. Тіркелу жабық.`);
       }
 
@@ -535,7 +587,7 @@
         throw new Error(`${rosterStudent.name} (${normId}) тіркеліп қойған (${existing.time}). Қайта тіркелуге болмайды.`);
       }
 
-      const evalRes = evaluateAttendanceStatus(activeSettings);
+      const evalRes = evaluateAttendanceStatus(activeSettings, now);
       const tStr = nowTimeStr();
       const record = {
         name: rosterStudent.name,
@@ -543,7 +595,8 @@
         time: tStr,
         method: `QR (${scannedToken.slice(-5)})`,
         status: evalRes.status,
-        lateByMin: evalRes.lateByMin
+        lateByMin: evalRes.lateByMin,
+        lateDurationText: evalRes.lateDurationText
       };
 
       if (hasFirebase) {
@@ -657,13 +710,17 @@
       nameInputEl.addEventListener("input", updateAutoIdFromName);
       nameInputEl.addEventListener("change", updateAutoIdFromName);
 
-      async function syncStudentStatusBox() {
-        const s = await fetchRemoteSettings();
-        const ended = isLessonEnded(s);
-        const preview = evaluateAttendanceStatus(s);
+      let latestStudentSettings = loadLocalSettings();
+
+      function renderStudentStatusView() {
+        const s = latestStudentSettings;
+        const now = new Date();
+        const ended = isLessonEnded(s, now);
+        const deadline = getGraceDeadlineDate(s, now);
+        const preview = evaluateAttendanceStatus(s, now);
 
         document.getElementById("st-time-info").textContent =
-          `Уақыты: ${s.startTime} – ${s.endTime} (Рұқсат: ${s.graceMinutes} мин)`;
+          `Сабақ: ${s.startTime} – ${s.endTime} · Кешігу шегі: ${formatDateToHhMm(deadline)} (+${s.graceMinutes} мин)`;
 
         const box = document.getElementById("st-status-box");
         const btn = document.getElementById("st-submit-btn");
@@ -675,13 +732,18 @@
           nameInputEl.disabled = true;
           idInputEl.disabled = true;
         } else if (preview.status === "late") {
-          box.innerHTML = `<strong style="color:#b45309;">Кешігу уақыты / режимі («Кешікті» ретінде белгіленеді)</strong><br/><span style="color:var(--muted);">Аты-жөнін жазғанда ID автоматты шығады (1 рет тіркеледі).</span>`;
+          const overdueSuffix = preview.lateDurationText ? ` (+${preview.lateDurationText})` : "";
+          box.innerHTML = `<strong style="color:#b45309;">Кешікті${overdueSuffix}</strong><br/><span style="color:var(--muted);">Шектік уақыт: ${formatDateToHhMm(deadline)} · Қазір тіркелсе «Кешікті${overdueSuffix}» болады.</span>`;
           btn.disabled = false;
           btn.textContent = "Тіркелуді растау";
           nameInputEl.disabled = false;
           idInputEl.disabled = false;
         } else {
-          box.innerHTML = `<strong style="color:#15803d;">Уақытылы («Қатысты» ретінде белгіленеді)</strong><br/><span style="color:var(--muted);">Аты-жөнін жазғанда ID автоматты шығады (1 рет тіркеледі).</span>`;
+          const leftSec = Math.max(0, Math.floor((deadline.getTime() - now.getTime()) / 1000));
+          const leftMin = Math.floor(leftSec / 60);
+          const remSec = leftSec % 60;
+          const leftStr = leftMin > 0 ? `${leftMin} мин ${remSec} сек` : `${remSec} сек`;
+          box.innerHTML = `<strong style="color:#15803d;">Уақытылы («Қатысты» ретінде белгіленеді)</strong><br/><span style="color:var(--muted);">Шектік уақыт: ${formatDateToHhMm(deadline)} · Кешігуге дейін қалды: ${leftStr}</span>`;
           btn.disabled = false;
           btn.textContent = "Тіркелуді растау";
           nameInputEl.disabled = false;
@@ -689,7 +751,13 @@
         }
       }
 
+      async function syncStudentStatusBox() {
+        latestStudentSettings = await fetchRemoteSettings();
+        renderStudentStatusView();
+      }
+
       syncStudentStatusBox();
+      setInterval(renderStudentStatusView, 1000);
       setInterval(syncStudentStatusBox, 4000);
 
       document.getElementById("student-form").addEventListener("submit", async (e) => {
@@ -702,8 +770,9 @@
           const { record, evalRes } = await submitStrictAttendance(fullName, studentId, scannedToken);
 
           if (evalRes.status === "late") {
+            const suffix = record.lateDurationText ? ` (+${record.lateDurationText})` : "";
             banner.className = "status-banner warn";
-            banner.textContent = `${record.name} (${record.id}) ${record.time} уақытында «Кешікті» мәртебесімен тіркелді.`;
+            banner.textContent = `${record.name} (${record.id}) ${record.time} уақытында «Кешікті${suffix}» мәртебесімен тіркелді.`;
           } else {
             banner.className = "status-banner ok";
             banner.textContent = `Қабылданды! ${record.name} (${record.id}) ${record.time} уақытында «Қатысты» мәртебесімен тіркелді.`;
@@ -729,7 +798,7 @@
             <div class="brand-logo">QR</div>
             <div>
               <h1>QR-Қатысу Жүйесі</h1>
-              <p>Сабақ уақыты: <strong id="header-time-range">${settings.startTime} – ${settings.endTime}</strong> · Автоматты мәртебе</p>
+              <p>Сабақ уақыты: <strong id="header-time-range">${settings.startTime} – ${settings.endTime}</strong> · Кешігу шегі: <strong id="header-deadline">${formatDateToHhMm(getGraceDeadlineDate(settings))}</strong></p>
             </div>
           </div>
           <div class="session-meta">
@@ -753,7 +822,7 @@
           <div class="stat-card">
             <div class="stat-label">Кешікті</div>
             <div class="stat-value" id="stat-late" style="color: var(--warn-text);">0</div>
-            <div class="stat-sub">Уақытынан кеш немесе кешігу режимі</div>
+            <div class="stat-sub">Шектік уақыттан кейін немесе кешігу режимі</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">Жоқ</div>
@@ -812,11 +881,14 @@
                 <h2 class="card-title">Қатысу журналы</h2>
                 <p class="card-desc" style="margin-bottom: 0;" id="journal-sync-info">Тізім дайындалуда...</p>
               </div>
-              <div class="filter-pills" id="filter-pills">
-                <button type="button" class="pill active" data-filter="all">Барлығы</button>
-                <button type="button" class="pill" data-filter="present">Қатысты</button>
-                <button type="button" class="pill" data-filter="late">Кешікті</button>
-                <button type="button" class="pill" data-filter="absent">Жоқ</button>
+              <div class="table-actions">
+                <div class="filter-pills" id="filter-pills">
+                  <button type="button" class="pill active" data-filter="all">Барлығы</button>
+                  <button type="button" class="pill" data-filter="present">Қатысты</button>
+                  <button type="button" class="pill" data-filter="late">Кешікті</button>
+                  <button type="button" class="pill" data-filter="absent">Жоқ</button>
+                </div>
+                <button type="button" class="btn-sm danger" id="btn-reset-all">Барлығын басынан «Жоқ» қылу</button>
               </div>
             </div>
 
@@ -847,17 +919,28 @@
         inp.addEventListener("change", () => { isEditingConfig = true; });
       });
 
+      function updateHeaderTimeLabels() {
+        const now = new Date();
+        document.getElementById("header-time-range").textContent = `${settings.startTime} – ${settings.endTime}`;
+        document.getElementById("header-deadline").textContent = formatDateToHhMm(getGraceDeadlineDate(settings, now));
+      }
+
       function updateModeChip() {
+        const now = new Date();
         const chip = document.getElementById("mode-chip");
-        const ended = isLessonEnded(settings);
-        const evalNow = evaluateAttendanceStatus(settings);
+        const ended = isLessonEnded(settings, now);
+        const evalNow = evaluateAttendanceStatus(settings, now);
+
+        updateHeaderTimeLabels();
 
         if (ended) {
           chip.className = "chip ended";
           chip.textContent = "● Сабақ аяқталды";
         } else if (evalNow.status === "late") {
           chip.className = "chip late-mode";
-          chip.textContent = settings.forceLate ? "● Кешігу режимі (Қолмен)" : "● Кешігу уақыты";
+          chip.textContent = evalNow.lateDurationText
+            ? `● Кешікті (+${evalNow.lateDurationText})`
+            : "● Кешікті";
         } else {
           chip.className = "chip live";
           chip.textContent = "● Тіркелу ашық";
@@ -870,17 +953,17 @@
       }
 
       function generateQr() {
+        const now = new Date();
         const qrContainer = document.getElementById("qrcode");
         const idLabel = document.getElementById("qr-id-label");
         const urlBox = document.getElementById("qr-url-box");
         const openBtn = document.getElementById("open-student-btn");
         const regenBtn = document.getElementById("btn-regen");
 
-        document.getElementById("header-time-range").textContent = `${settings.startTime} – ${settings.endTime}`;
         updateModeChip();
         updateLateButtonText();
 
-        if (isLessonEnded(settings)) {
+        if (isLessonEnded(settings, now)) {
           qrContainer.innerHTML = `<div class="qr-ended-box">Сабақ бітті (${settings.endTime}).<br/>QR өшірілді.</div>`;
           idLabel.textContent = "Код: ЖАБЫҚ";
           urlBox.textContent = `Сабақ біту уақыты (${settings.endTime}) өтті. Студенттер тіркеле алмайды.`;
@@ -955,7 +1038,7 @@
             <td><span class="student-id">${item.id}</span></td>
             <td>${item.time}</td>
             <td>${item.method}</td>
-            <td>${statusBadge(item.status, item.lateByMin)}</td>
+            <td>${statusBadge(item.status, item.lateByMin, item.lateDurationText)}</td>
           </tr>
         `).join("");
       }
@@ -965,6 +1048,7 @@
         const prevForceLate = settings.forceLate;
         const prevStart = settings.startTime;
         const prevEnd = settings.endTime;
+        const prevGrace = settings.graceMinutes;
 
         if (!isEditingConfig) {
           settings = remoteSettings;
@@ -972,7 +1056,12 @@
           document.getElementById("cfg-end").value = settings.endTime;
           document.getElementById("cfg-grace").value = settings.graceMinutes;
 
-          if (prevForceLate !== settings.forceLate || prevStart !== settings.startTime || prevEnd !== settings.endTime) {
+          if (
+            prevForceLate !== settings.forceLate ||
+            prevStart !== settings.startTime ||
+            prevEnd !== settings.endTime ||
+            prevGrace !== settings.graceMinutes
+          ) {
             generateQr();
           } else {
             updateModeChip();
@@ -1019,12 +1108,12 @@
       document.getElementById("btn-save-cfg").addEventListener("click", async () => {
         const startVal = document.getElementById("cfg-start").value;
         const endVal = document.getElementById("cfg-end").value;
-        const graceVal = Number(document.getElementById("cfg-grace").value);
+        const graceRaw = Number(document.getElementById("cfg-grace").value);
         const updated = {
           ...settings,
           startTime: startVal || settings.startTime,
           endTime: endVal || settings.endTime,
-          graceMinutes: Number.isNaN(graceVal) ? 0 : Math.max(0, Math.min(60, graceVal))
+          graceMinutes: Number.isNaN(graceRaw) ? 0 : Math.max(0, Math.min(60, Math.floor(graceRaw)))
         };
         try {
           isEditingConfig = false;
@@ -1036,6 +1125,16 @@
           const fb = document.getElementById("save-feedback");
           fb.style.display = "block";
           setTimeout(() => { fb.style.display = "none"; }, 2500);
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+
+      document.getElementById("btn-reset-all").addEventListener("click", async () => {
+        if (!confirm("Барлық студенттің күйін басынан «Жоқ» етіп тазалағыңыз келе ме?")) return;
+        try {
+          await resetAllStudentsToAbsent();
+          await refreshJournal();
         } catch (err) {
           alert(err.message);
         }
@@ -1062,8 +1161,9 @@
       refreshJournal();
 
       setInterval(() => {
+        const now = new Date();
         updateModeChip();
-        if (isLessonEnded(settings)) {
+        if (isLessonEnded(settings, now)) {
           const qrBox = document.getElementById("qrcode");
           if (qrBox && !qrBox.querySelector(".qr-ended-box")) {
             generateQr();
