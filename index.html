@@ -160,6 +160,15 @@
       gap: 10px; margin-bottom: 10px;
     }
 
+    .checkbox-row {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 12px; font-size: 12px; font-weight: 600; color: var(--text);
+    }
+
+    .checkbox-row input[type="checkbox"] {
+      width: auto; margin: 0;
+    }
+
     .form-group { margin-bottom: 14px; }
     label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; color: var(--text); }
 
@@ -254,6 +263,10 @@
     .status-banner.ok { display: block; background: var(--success-bg); color: var(--success-text); }
     .status-banner.warn { display: block; background: var(--warn-bg); color: var(--warn-text); }
     .status-banner.err { display: block; background: var(--danger-bg); color: var(--danger-text); }
+
+    .error-note {
+      margin-top: 10px; font-size: 12px; color: var(--danger-text); font-weight: 600;
+    }
   </style>
 </head>
 <body>
@@ -834,65 +847,66 @@
         <div class="main-grid">
           <aside class="card">
             <h2 class="card-title">QR-код (2 минут)</h2>
-            <p class="card-desc">Сабақ біту уақыты өткен соң QR автоматты түрде тоқтайды.</p>
+            <p class="card-desc">Студенттер камерамен сканерлеп, тізімдегі аты-жөні мен ID арқылы тіркеледі.</p>
 
             <div class="qr-wrapper">
               <div id="qrcode"></div>
-              <div class="qr-code-id" id="qr-id-label">Код: #...</div>
-              <div class="qr-link-box" id="qr-url-box"></div>
-
+              <div class="qr-code-id" id="qr-token-label">Код: —</div>
               <div class="timer-bar">
                 <div class="timer-fill" id="timer-fill"></div>
               </div>
-              <div class="timer-text" id="timer-text">Жаңартуға дейін: 02:00</div>
+              <div class="timer-text" id="timer-text">Жаңаруға: 02:00</div>
+              <div class="qr-link-box" id="qr-url-box"></div>
 
               <div class="btn-row">
-                <button type="button" class="btn-sm primary" id="btn-regen">Жаңа QR</button>
-                <button type="button" class="btn-sm warn" id="btn-toggle-late">
-                  ${settings.forceLate ? "Қалыпты режимге өту" : "Кешігу режимін қосу"}
-                </button>
+                <button type="button" class="btn-sm primary" id="regen-qr-btn">QR жаңарту</button>
+                <button type="button" class="btn-sm" id="copy-link-btn">Сілтеме көшіру</button>
               </div>
             </div>
 
-            <div class="settings-box">
-              <div style="font-weight:700; font-size:13px; margin-bottom:10px;">Сабақ және кешігу уақыты</div>
+            <form id="settings-form" class="settings-box">
+              <div class="card-title" style="font-size: 14px; margin-bottom: 10px;">Сабақ және кешігу баптауы</div>
               <div class="settings-row">
                 <div>
                   <label for="cfg-start">Басталуы</label>
-                  <input id="cfg-start" type="time" value="${settings.startTime}" />
+                  <input id="cfg-start" type="time" value="${settings.startTime}" required />
                 </div>
                 <div>
-                  <label for="cfg-end">Біту уақыты</label>
-                  <input id="cfg-end" type="time" value="${settings.endTime}" />
+                  <label for="cfg-end">Аяқталуы</label>
+                  <input id="cfg-end" type="time" value="${settings.endTime}" required />
                 </div>
               </div>
               <div class="form-group" style="margin-bottom: 10px;">
-                <label for="cfg-grace">Кешігуге рұқсат (минут)</label>
-                <input id="cfg-grace" type="number" min="0" max="60" value="${settings.graceMinutes}" />
+                <label for="cfg-grace">Кешігу лимиті (минут)</label>
+                <input id="cfg-grace" type="number" min="0" max="120" value="${settings.graceMinutes}" required />
               </div>
-              <button type="button" class="btn" id="btn-save-cfg">Уақытты сақтау және QR жаңарту</button>
-              <div id="save-feedback" class="save-feedback">Уақыт сәтті сақталды!</div>
-            </div>
+              <label class="checkbox-row">
+                <input id="cfg-force-late" type="checkbox" ${settings.forceLate ? "checked" : ""} />
+                <span>Мәжбүрлі кешігу режимі (қосулы болса тіркелгендерді «Кешікті» етеді)</span>
+              </label>
+              <button type="submit" class="btn" id="save-cfg-btn">Баптауды сақтау</button>
+              <div class="save-feedback" id="save-feedback">Сақталды!</div>
+              <div class="error-note" id="cfg-error"></div>
+            </form>
           </aside>
 
           <section class="card">
             <div class="table-header">
               <div>
-                <h2 class="card-title">Қатысу журналы</h2>
-                <p class="card-desc" style="margin-bottom: 0;" id="journal-sync-info">Тізім дайындалуда...</p>
+                <h2 class="card-title">Қатысу тізімі</h2>
+                <p class="card-desc" style="margin-bottom: 0;">Тізімдегі барлық студенттер автоматты көрсетіледі.</p>
               </div>
               <div class="table-actions">
-                <div class="filter-pills" id="filter-pills">
+                <div class="filter-pills">
                   <button type="button" class="pill active" data-filter="all">Барлығы</button>
                   <button type="button" class="pill" data-filter="present">Қатысты</button>
                   <button type="button" class="pill" data-filter="late">Кешікті</button>
                   <button type="button" class="pill" data-filter="absent">Жоқ</button>
                 </div>
-                <button type="button" class="btn-sm danger" id="btn-reset-all">Барлығын басынан «Жоқ» қылу</button>
+                <button type="button" class="btn-sm" id="export-csv-btn">CSV жүктеу</button>
+                <button type="button" class="btn-sm danger" id="reset-att-btn">Тізімді тазарту</button>
               </div>
             </div>
-
-            <div id="db-error-banner" class="status-banner err" style="margin-bottom: 14px;"></div>
 
             <div class="table-wrap">
               <table>
@@ -901,293 +915,291 @@
                     <th>Студент</th>
                     <th>ID</th>
                     <th>Уақыты</th>
-                    <th>Тәсілі</th>
-                    <th>Күйі</th>
+                    <th>Тәсіл</th>
+                    <th>Мәртебе</th>
                   </tr>
                 </thead>
                 <tbody id="attendance-tbody"></tbody>
               </table>
             </div>
+            <div class="error-note" id="db-error-note"></div>
           </section>
         </div>
       `;
 
-      const cfgInputs = ["cfg-start", "cfg-end", "cfg-grace"].map((id) => document.getElementById(id));
-      cfgInputs.forEach((inp) => {
-        inp.addEventListener("focus", () => { isEditingConfig = true; });
-        inp.addEventListener("input", () => { isEditingConfig = true; });
-        inp.addEventListener("change", () => { isEditingConfig = true; });
-      });
+      const qrEl = document.getElementById("qrcode");
+      const qrTokenLabel = document.getElementById("qr-token-label");
+      const qrUrlBox = document.getElementById("qr-url-box");
+      const timerFill = document.getElementById("timer-fill");
+      const timerText = document.getElementById("timer-text");
+      const openStudentBtn = document.getElementById("open-student-btn");
 
-      function updateHeaderTimeLabels() {
-        const now = new Date();
-        document.getElementById("header-time-range").textContent = `${settings.startTime} – ${settings.endTime}`;
-        document.getElementById("header-deadline").textContent = formatDateToHhMm(getGraceDeadlineDate(settings, now));
+      function generateQrToken() {
+        const ended = isLessonEnded(settings, new Date());
+        if (ended) {
+          currentToken = "";
+          qrEl.innerHTML = `<div class="qr-ended-box">Сабақ аяқталды.<br/>Жаңа QR жасалмайды.</div>`;
+          qrTokenLabel.textContent = "Код: Жабық";
+          qrUrlBox.textContent = "Тіркелу уақыты аяқталды.";
+          openStudentBtn.removeAttribute("href");
+          return;
+        }
+
+        const rand = Math.random().toString(36).substring(2, 7).toUpperCase();
+        currentToken = `QR-${Date.now().toString().slice(-4)}-${rand}`;
+        remainingSec = DURATION_SEC;
+
+        const url = buildStudentUrl(currentToken);
+        qrEl.innerHTML = "";
+        new QRCode(qrEl, {
+          text: url,
+          width: 160,
+          height: 160,
+          colorDark: "#162032",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M
+        });
+
+        qrTokenLabel.textContent = `Код: ${currentToken}`;
+        qrUrlBox.textContent = url;
+        openStudentBtn.href = url;
+        updateTimerUi();
       }
 
-      function updateModeChip() {
+      function updateTimerUi() {
+        const ended = isLessonEnded(settings, new Date());
+        if (ended) {
+          timerFill.style.width = "0%";
+          timerFill.style.backgroundColor = "#dc2626";
+          timerText.textContent = "Аяқталды";
+          return;
+        }
+        const min = String(Math.floor(remainingSec / 60)).padStart(2, "0");
+        const sec = String(remainingSec % 60).padStart(2, "0");
+        const pct = Math.max(0, Math.min(100, (remainingSec / DURATION_SEC) * 100));
+        timerFill.style.width = `${pct}%`;
+        timerFill.style.backgroundColor = remainingSec <= 20 ? "#d97706" : "#2563eb";
+        timerText.textContent = `Жаңаруға: ${min}:${sec}`;
+      }
+
+      function syncSettingsInputs(newSettings) {
+        if (isEditingConfig) return;
+        document.getElementById("cfg-start").value = newSettings.startTime;
+        document.getElementById("cfg-end").value = newSettings.endTime;
+        document.getElementById("cfg-grace").value = newSettings.graceMinutes;
+        document.getElementById("cfg-force-late").checked = Boolean(newSettings.forceLate);
+      }
+
+      function renderHeaderAndMode() {
         const now = new Date();
-        const chip = document.getElementById("mode-chip");
         const ended = isLessonEnded(settings, now);
-        const evalNow = evaluateAttendanceStatus(settings, now);
+        const deadline = getGraceDeadlineDate(settings, now);
+        const preview = evaluateAttendanceStatus(settings, now);
 
-        updateHeaderTimeLabels();
+        document.getElementById("header-time-range").textContent = `${settings.startTime} – ${settings.endTime}`;
+        document.getElementById("header-deadline").textContent = formatDateToHhMm(deadline);
 
+        const chip = document.getElementById("mode-chip");
         if (ended) {
           chip.className = "chip ended";
           chip.textContent = "● Сабақ аяқталды";
-        } else if (evalNow.status === "late") {
+        } else if (preview.status === "late") {
           chip.className = "chip late-mode";
-          chip.textContent = evalNow.lateDurationText
-            ? `● Кешікті (+${evalNow.lateDurationText})`
-            : "● Кешікті";
+          chip.textContent = "● Кешігу режимі";
         } else {
           chip.className = "chip live";
           chip.textContent = "● Тіркелу ашық";
         }
+
+        document.getElementById("db-error-note").textContent = firebaseLastError ? firebaseLastError : "";
       }
 
-      function updateLateButtonText() {
-        const btn = document.getElementById("btn-toggle-late");
-        btn.textContent = settings.forceLate ? "Қалыпты режимге өту" : "Кешігу режимін қосу";
-      }
-
-      function generateQr() {
-        const now = new Date();
-        const qrContainer = document.getElementById("qrcode");
-        const idLabel = document.getElementById("qr-id-label");
-        const urlBox = document.getElementById("qr-url-box");
-        const openBtn = document.getElementById("open-student-btn");
-        const regenBtn = document.getElementById("btn-regen");
-
-        updateModeChip();
-        updateLateButtonText();
-
-        if (isLessonEnded(settings, now)) {
-          qrContainer.innerHTML = `<div class="qr-ended-box">Сабақ бітті (${settings.endTime}).<br/>QR өшірілді.</div>`;
-          idLabel.textContent = "Код: ЖАБЫҚ";
-          urlBox.textContent = `Сабақ біту уақыты (${settings.endTime}) өтті. Студенттер тіркеле алмайды.`;
-          openBtn.style.pointerEvents = "none";
-          openBtn.style.opacity = "0.5";
-          regenBtn.disabled = true;
-          return;
-        }
-
-        regenBtn.disabled = false;
-        openBtn.style.pointerEvents = "auto";
-        openBtn.style.opacity = "1";
-
-        currentToken = `QR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-        const studentUrl = buildStudentUrl(currentToken);
-
-        qrContainer.innerHTML = "";
-        new QRCode(qrContainer, {
-          text: studentUrl,
-          width: 160,
-          height: 160,
-          correctLevel: QRCode.CorrectLevel.M
-        });
-
-        idLabel.textContent = `Код: #${currentToken}`;
-        urlBox.textContent = studentUrl;
-        openBtn.href = studentUrl;
-        remainingSec = DURATION_SEC;
-      }
-
-      function formatSec(sec) {
-        const m = String(Math.floor(sec / 60)).padStart(2, "0");
-        const s = String(sec % 60).padStart(2, "0");
-        return `${m}:${s}`;
-      }
-
-      function renderStats(list) {
-        const total = list.length;
-        const present = list.filter((x) => x.status === "present").length;
-        const late = list.filter((x) => x.status === "late").length;
-        const absent = list.filter((x) => x.status === "absent").length;
-        const attended = present + late;
-        const rate = total > 0 ? Math.round((attended / total) * 100) : 0;
+      function renderTableAndStats(mergedList) {
+        latestMerged = mergedList;
+        const total = mergedList.length;
+        const presentCount = mergedList.filter((s) => s.status === "present").length;
+        const lateCount = mergedList.filter((s) => s.status === "late").length;
+        const absentCount = mergedList.filter((s) => s.status === "absent").length;
+        const attendedCount = presentCount + lateCount;
+        const rate = total > 0 ? Math.round((attendedCount / total) * 100) : 0;
 
         document.getElementById("stat-total").textContent = String(total);
-        document.getElementById("stat-attended-sub").textContent = `${attended} студент келді`;
-        document.getElementById("stat-present").textContent = String(present);
+        document.getElementById("stat-attended-sub").textContent = `${attendedCount} студент келді`;
+        document.getElementById("stat-present").textContent = String(presentCount);
         document.getElementById("stat-rate").textContent = `${rate}% қатысу`;
-        document.getElementById("stat-late").textContent = String(late);
-        document.getElementById("stat-absent").textContent = String(absent);
-      }
+        document.getElementById("stat-late").textContent = String(lateCount);
+        document.getElementById("stat-absent").textContent = String(absentCount);
 
-      function renderTable(list) {
-        const tbody = document.getElementById("attendance-tbody");
         const filtered = currentFilter === "all"
-          ? list
-          : list.filter((item) => item.status === currentFilter);
+          ? mergedList
+          : mergedList.filter((s) => s.status === currentFilter);
 
-        if (!filtered.length) {
-          tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted);">Бұл сүзгі бойынша жазба жоқ</td></tr>`;
+        const tbody = document.getElementById("attendance-tbody");
+        if (filtered.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted);">Мәлімет жоқ</td></tr>`;
           return;
         }
 
-        tbody.innerHTML = filtered.map((item) => `
+        tbody.innerHTML = filtered.map((st) => `
           <tr>
             <td>
               <div class="student-info">
-                <div class="avatar">${getInitials(item.name)}</div>
-                <div class="student-name">${item.name}</div>
+                <div class="avatar">${getInitials(st.name)}</div>
+                <div>
+                  <div class="student-name">${st.name}</div>
+                  <div class="student-id">${st.id}</div>
+                </div>
               </div>
             </td>
-            <td><span class="student-id">${item.id}</span></td>
-            <td>${item.time}</td>
-            <td>${item.method}</td>
-            <td>${statusBadge(item.status, item.lateByMin, item.lateDurationText)}</td>
+            <td>${st.id}</td>
+            <td>${st.time}</td>
+            <td>${st.method}</td>
+            <td>${statusBadge(st.status, st.lateByMin, st.lateDurationText)}</td>
           </tr>
         `).join("");
       }
 
-      async function refreshJournal() {
-        const remoteSettings = await fetchRemoteSettings();
-        const prevForceLate = settings.forceLate;
-        const prevStart = settings.startTime;
-        const prevEnd = settings.endTime;
-        const prevGrace = settings.graceMinutes;
-
-        if (!isEditingConfig) {
-          settings = remoteSettings;
-          document.getElementById("cfg-start").value = settings.startTime;
-          document.getElementById("cfg-end").value = settings.endTime;
-          document.getElementById("cfg-grace").value = settings.graceMinutes;
-
-          if (
-            prevForceLate !== settings.forceLate ||
-            prevStart !== settings.startTime ||
-            prevEnd !== settings.endTime ||
-            prevGrace !== settings.graceMinutes
-          ) {
-            generateQr();
-          } else {
-            updateModeChip();
-            updateLateButtonText();
-          }
-        }
-
+      async function refreshAttendance() {
         const raw = await fetchRawStudentsList();
-        latestMerged = mergeWithRoster(raw);
-        renderStats(latestMerged);
-        renderTable(latestMerged);
-
-        const errBanner = document.getElementById("db-error-banner");
-        const syncInfo = document.getElementById("journal-sync-info");
-
-        if (firebaseLastError) {
-          errBanner.style.display = "block";
-          errBanner.textContent = firebaseLastError;
-        } else {
-          errBanner.style.display = "none";
-          errBanner.textContent = "";
-        }
-
-        const sourceLabel = hasFirebase && !firebaseLastError ? "Firebase Realtime DB" : "Жергілікті жад (LocalStorage)";
-        syncInfo.textContent = `Дереккөз: ${sourceLabel} · Жаңартылды: ${nowTimeStr()}`;
+        renderTableAndStats(mergeWithRoster(raw));
+        renderHeaderAndMode();
       }
 
-      document.getElementById("btn-regen").addEventListener("click", () => {
-        generateQr();
-      });
-
-      document.getElementById("btn-toggle-late").addEventListener("click", async () => {
-        const updated = { ...settings, forceLate: !settings.forceLate };
-        try {
-          await saveRemoteSettings(updated);
-          settings = updated;
-          generateQr();
-          await refreshJournal();
-        } catch (err) {
-          alert(err.message);
-        }
-      });
-
-      document.getElementById("btn-save-cfg").addEventListener("click", async () => {
-        const startVal = document.getElementById("cfg-start").value;
-        const endVal = document.getElementById("cfg-end").value;
-        const graceRaw = Number(document.getElementById("cfg-grace").value);
-        const updated = {
-          ...settings,
-          startTime: startVal || settings.startTime,
-          endTime: endVal || settings.endTime,
-          graceMinutes: Number.isNaN(graceRaw) ? 0 : Math.max(0, Math.min(60, Math.floor(graceRaw)))
-        };
-        try {
-          isEditingConfig = false;
-          await saveRemoteSettings(updated);
-          settings = updated;
-          generateQr();
-          await refreshJournal();
-
-          const fb = document.getElementById("save-feedback");
-          fb.style.display = "block";
-          setTimeout(() => { fb.style.display = "none"; }, 2500);
-        } catch (err) {
-          alert(err.message);
-        }
-      });
-
-      document.getElementById("btn-reset-all").addEventListener("click", async () => {
-        if (!confirm("Барлық студенттің күйін басынан «Жоқ» етіп тазалағыңыз келе ме?")) return;
-        try {
-          await resetAllStudentsToAbsent();
-          await refreshJournal();
-        } catch (err) {
-          alert(err.message);
-        }
-      });
-
-      document.querySelectorAll("#filter-pills .pill").forEach((pill) => {
-        pill.addEventListener("click", () => {
-          document.querySelectorAll("#filter-pills .pill").forEach((p) => p.classList.remove("active"));
-          pill.classList.add("active");
-          currentFilter = pill.getAttribute("data-filter") || "all";
-          renderTable(latestMerged);
-        });
-      });
-
-      if (broadcastChannel) {
-        broadcastChannel.onmessage = (msg) => {
-          if (msg.data?.type === "UPDATED" || msg.data?.type === "SETTINGS_UPDATED") {
-            refreshJournal();
-          }
-        };
+      async function refreshSettingsFromRemote() {
+        const remote = await fetchRemoteSettings();
+        settings = remote;
+        syncSettingsInputs(settings);
+        renderHeaderAndMode();
       }
 
-      generateQr();
-      refreshJournal();
+      ["cfg-start", "cfg-end", "cfg-grace", "cfg-force-late"].forEach((id) => {
+        const el = document.getElementById(id);
+        el.addEventListener("focus", () => { isEditingConfig = true; });
+        el.addEventListener("input", () => { isEditingConfig = true; });
+        el.addEventListener("blur", () => { isEditingConfig = false; });
+      });
 
-      setInterval(() => {
-        const now = new Date();
-        updateModeChip();
-        if (isLessonEnded(settings, now)) {
-          const qrBox = document.getElementById("qrcode");
-          if (qrBox && !qrBox.querySelector(".qr-ended-box")) {
-            generateQr();
-          }
-          document.getElementById("timer-fill").style.width = "0%";
-          document.getElementById("timer-text").textContent = "Сабақ аяқталды";
+      document.getElementById("settings-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const errEl = document.getElementById("cfg-error");
+        const fbEl = document.getElementById("save-feedback");
+        errEl.textContent = "";
+        fbEl.style.display = "none";
+
+        const startTime = document.getElementById("cfg-start").value;
+        const endTime = document.getElementById("cfg-end").value;
+        const graceMinutes = Math.max(0, Number(document.getElementById("cfg-grace").value) || 0);
+        const forceLate = document.getElementById("cfg-force-late").checked;
+
+        const startDate = parseHhMmToTodayDate(startTime);
+        const endDate = parseHhMmToTodayDate(endTime);
+        if (!startDate || !endDate || endDate.getTime() <= startDate.getTime()) {
+          errEl.textContent = "Аяқталу уақыты басталу уақытынан кейін болуы керек.";
           return;
         }
 
-        remainingSec -= 1;
-        if (remainingSec <= 0) {
-          generateQr();
+        const nextSettings = { startTime, endTime, graceMinutes, forceLate };
+        try {
+          await saveRemoteSettings(nextSettings);
+          settings = nextSettings;
+          isEditingConfig = false;
+          renderHeaderAndMode();
+          generateQrToken();
+          fbEl.style.display = "block";
+          setTimeout(() => { fbEl.style.display = "none"; }, 2500);
+        } catch (err) {
+          errEl.textContent = err.message || "Сақтау кезінде қате шықты.";
         }
+      });
 
-        const pct = Math.max(0, Math.min(100, (remainingSec / DURATION_SEC) * 100));
-        const fill = document.getElementById("timer-fill");
-        fill.style.width = `${pct}%`;
-        fill.style.backgroundColor = remainingSec <= 20 ? "var(--danger-text)" : "var(--primary)";
-        document.getElementById("timer-text").textContent = `Жаңартуға дейін: ${formatSec(remainingSec)}`;
+      document.getElementById("regen-qr-btn").addEventListener("click", () => {
+        generateQrToken();
+      });
+
+      document.getElementById("copy-link-btn").addEventListener("click", async () => {
+        if (!currentToken) return;
+        const url = buildStudentUrl(currentToken);
+        try {
+          await navigator.clipboard.writeText(url);
+          const btn = document.getElementById("copy-link-btn");
+          const old = btn.textContent;
+          btn.textContent = "Көшірілді!";
+          setTimeout(() => { btn.textContent = old; }, 1500);
+        } catch {
+          alert(url);
+        }
+      });
+
+      document.querySelectorAll(".pill").forEach((pill) => {
+        pill.addEventListener("click", () => {
+          document.querySelectorAll(".pill").forEach((p) => p.classList.remove("active"));
+          pill.classList.add("active");
+          currentFilter = pill.dataset.filter;
+          renderTableAndStats(latestMerged);
+        });
+      });
+
+      document.getElementById("export-csv-btn").addEventListener("click", () => {
+        const rows = [
+          ["Аты-жөні", "ID", "Уақыты", "Тәсіл", "Мәртебе", "Кешігу"],
+          ...latestMerged.map((r) => [
+            r.name,
+            r.id,
+            r.time,
+            r.method,
+            r.status === "present" ? "Қатысты" : (r.status === "late" ? "Кешікті" : "Жоқ"),
+            r.status === "late" ? (r.lateDurationText || `${r.lateByMin} мин`) : ""
+          ])
+        ];
+        const csv = "\uFEFF" + rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `attendance_${SESSION_ID}.csv`;
+        link.click();
+        URL.revokeObjectURL(link.href);
+      });
+
+      document.getElementById("reset-att-btn").addEventListener("click", async () => {
+        if (!confirm("Барлық тіркелу деректерін тазартып, студенттерді «Жоқ» мәртебесіне қайтарасыз ба?")) return;
+        await resetAllStudentsToAbsent();
+        await refreshAttendance();
+      });
+
+      if (broadcastChannel) {
+        broadcastChannel.onmessage = (event) => {
+          if (event.data?.type === "UPDATED") refreshAttendance();
+          if (event.data?.type === "SETTINGS_UPDATED") refreshSettingsFromRemote();
+        };
+      }
+
+      window.addEventListener("storage", (e) => {
+        if (e.key === LOCAL_KEY) refreshAttendance();
+        if (e.key === SETTINGS_KEY) refreshSettingsFromRemote();
+      });
+
+      setInterval(() => {
+        if (!isLessonEnded(settings, new Date())) {
+          remainingSec -= 1;
+          if (remainingSec <= 0) {
+            generateQrToken();
+          } else {
+            updateTimerUi();
+          }
+        }
+        renderHeaderAndMode();
       }, 1000);
 
       setInterval(() => {
-        refreshJournal();
-      }, 3000);
+        refreshAttendance();
+        refreshSettingsFromRemote();
+      }, 4000);
+
+      (async function init() {
+        await refreshSettingsFromRemote();
+        generateQrToken();
+        await refreshAttendance();
+      })();
     }
   </script>
 </body>
