@@ -169,6 +169,18 @@
 
     input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
 
+    .id-hint {
+      margin-top: 5px;
+      font-size: 12px;
+      color: var(--muted);
+      min-height: 18px;
+    }
+
+    .id-hint.matched {
+      color: var(--success-text);
+      font-weight: 600;
+    }
+
     .btn {
       width: 100%; padding: 11px 16px; border: none; border-radius: 10px;
       background: var(--primary); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
@@ -309,9 +321,18 @@
       return String(name || "").trim().replace(/\s+/g, " ").toLowerCase();
     }
 
-    function findRosterStudent(studentId) {
+    function findRosterStudentById(studentId) {
       const targetId = normalizeId(studentId);
       return GROUP_ROSTER.find((st) => normalizeId(st.id) === targetId) || null;
+    }
+
+    function findRosterStudentByName(rawName) {
+      const query = normalizeName(rawName);
+      if (!query) return { exact: null, suggestions: [] };
+
+      const exact = GROUP_ROSTER.find((st) => normalizeName(st.name) === query) || null;
+      const suggestions = GROUP_ROSTER.filter((st) => normalizeName(st.name).includes(query));
+      return { exact, suggestions };
     }
 
     function nowTimeStr() {
@@ -474,7 +495,7 @@
 
       for (const rec of recordedList) {
         const normId = normalizeId(rec.id);
-        const rosterStudent = findRosterStudent(normId);
+        const rosterStudent = findRosterStudentById(normId);
         if (!rosterStudent) continue;
 
         const validStatus = ["present", "late", "absent"].includes(rec.status) ? rec.status : "absent";
@@ -499,7 +520,7 @@
       }
 
       const normId = normalizeId(rawId);
-      const rosterStudent = findRosterStudent(normId);
+      const rosterStudent = findRosterStudentById(normId);
       if (!rosterStudent) {
         throw new Error(`"${normId}" ID тізімде табылмады. Тек өз ID-іңізбен тіркеліңіз.`);
       }
@@ -588,11 +609,15 @@
             <form id="student-form">
               <div class="form-group">
                 <label for="st-name">Аты-жөніңіз (тізімдегідей)</label>
-                <input id="st-name" type="text" placeholder="Мысалы: Айдана Қасымова" required />
+                <input id="st-name" type="text" list="roster-names-list" placeholder="Мысалы: Айдана Қасымова" autocomplete="off" required />
+                <datalist id="roster-names-list">
+                  ${GROUP_ROSTER.map((st) => `<option value="${st.name}">${st.id}</option>`).join("")}
+                </datalist>
               </div>
               <div class="form-group">
                 <label for="st-id">Студенттік ID</label>
-                <input id="st-id" type="text" placeholder="Мысалы: ST-2026-001" required />
+                <input id="st-id" type="text" placeholder="Аты-жөні жазылғанда автоматты шығады" required />
+                <div id="st-id-hint" class="id-hint">Аты-жөнін жазғанда ID автоматты көрсетіледі.</div>
               </div>
               <button type="submit" class="btn" id="st-submit-btn">Тіркелуді растау</button>
             </form>
@@ -601,6 +626,36 @@
           </div>
         </div>
       `;
+
+      const nameInputEl = document.getElementById("st-name");
+      const idInputEl = document.getElementById("st-id");
+      const idHintEl = document.getElementById("st-id-hint");
+
+      function updateAutoIdFromName() {
+        const { exact, suggestions } = findRosterStudentByName(nameInputEl.value);
+        if (exact) {
+          idInputEl.value = exact.id;
+          idHintEl.className = "id-hint matched";
+          idHintEl.textContent = `Табылған ID: ${exact.id}`;
+        } else if (suggestions.length === 1) {
+          idInputEl.value = suggestions[0].id;
+          idHintEl.className = "id-hint matched";
+          idHintEl.textContent = `Сәйкес ID: ${suggestions[0].id} (${suggestions[0].name})`;
+        } else if (suggestions.length > 1) {
+          idHintEl.className = "id-hint";
+          idHintEl.textContent = `Сәйкес бірнеше студент бар (${suggestions.map((s) => `${s.name} — ${s.id}`).join(", ")})`;
+        } else if (nameInputEl.value.trim().length > 0) {
+          idHintEl.className = "id-hint";
+          idHintEl.textContent = "Тізімнен сәйкес аты-жөн табылмады.";
+        } else {
+          idInputEl.value = "";
+          idHintEl.className = "id-hint";
+          idHintEl.textContent = "Аты-жөнін жазғанда ID автоматты көрсетіледі.";
+        }
+      }
+
+      nameInputEl.addEventListener("input", updateAutoIdFromName);
+      nameInputEl.addEventListener("change", updateAutoIdFromName);
 
       async function syncStudentStatusBox() {
         const s = await fetchRemoteSettings();
@@ -612,27 +667,25 @@
 
         const box = document.getElementById("st-status-box");
         const btn = document.getElementById("st-submit-btn");
-        const nameInp = document.getElementById("st-name");
-        const idInp = document.getElementById("st-id");
 
         if (ended) {
           box.innerHTML = `<strong style="color:#b91c1c;">Сабақ аяқталды (${s.endTime}). Тіркелу жабық.</strong>`;
           btn.disabled = true;
           btn.textContent = "Сабақ аяқталған";
-          nameInp.disabled = true;
-          idInp.disabled = true;
+          nameInputEl.disabled = true;
+          idInputEl.disabled = true;
         } else if (preview.status === "late") {
-          box.innerHTML = `<strong style="color:#b45309;">Кешігу уақыты / режимі («Кешікті» ретінде белгіленеді)</strong><br/><span style="color:var(--muted);">Тек тізімдегі ID мен Аты-жөн сәйкес болса ғана тіркеледі (1 рет).</span>`;
+          box.innerHTML = `<strong style="color:#b45309;">Кешігу уақыты / режимі («Кешікті» ретінде белгіленеді)</strong><br/><span style="color:var(--muted);">Аты-жөнін жазғанда ID автоматты шығады (1 рет тіркеледі).</span>`;
           btn.disabled = false;
           btn.textContent = "Тіркелуді растау";
-          nameInp.disabled = false;
-          idInp.disabled = false;
+          nameInputEl.disabled = false;
+          idInputEl.disabled = false;
         } else {
-          box.innerHTML = `<strong style="color:#15803d;">Уақытылы («Қатысты» ретінде белгіленеді)</strong><br/><span style="color:var(--muted);">Тек тізімдегі ID мен Аты-жөн сәйкес болса ғана тіркеледі (1 рет).</span>`;
+          box.innerHTML = `<strong style="color:#15803d;">Уақытылы («Қатысты» ретінде белгіленеді)</strong><br/><span style="color:var(--muted);">Аты-жөнін жазғанда ID автоматты шығады (1 рет тіркеледі).</span>`;
           btn.disabled = false;
           btn.textContent = "Тіркелуді растау";
-          nameInp.disabled = false;
-          idInp.disabled = false;
+          nameInputEl.disabled = false;
+          idInputEl.disabled = false;
         }
       }
 
@@ -642,8 +695,8 @@
       document.getElementById("student-form").addEventListener("submit", async (e) => {
         e.preventDefault();
         const banner = document.getElementById("banner");
-        const fullName = document.getElementById("st-name").value.trim();
-        const studentId = document.getElementById("st-id").value.trim();
+        const fullName = nameInputEl.value.trim();
+        const studentId = idInputEl.value.trim();
 
         try {
           const { record, evalRes } = await submitStrictAttendance(fullName, studentId, scannedToken);
@@ -656,6 +709,7 @@
             banner.textContent = `Қабылданды! ${record.name} (${record.id}) ${record.time} уақытында «Қатысты» мәртебесімен тіркелді.`;
           }
           e.target.reset();
+          updateAutoIdFromName();
         } catch (err) {
           banner.className = "status-banner err";
           banner.textContent = err.message || "Тіркелу қабылданбады.";
