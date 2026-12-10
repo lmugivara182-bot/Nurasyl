@@ -1,0 +1,1599 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR-Attendance — Қатаң тіркелу және қатысу жүйесі</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-soft: #eef2f7;
+      --text: #162032;
+      --muted: #5c6b82;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --success-bg: #dcfce7;
+      --success-text: #15803d;
+      --warn-bg: #fef3c7;
+      --warn-text: #b45309;
+      --danger-bg: #fee2e2;
+      --danger-text: #b91c1c;
+      --border: #e2e8f0;
+      --radius: 16px;
+      --shadow: 0 10px 30px rgba(22, 32, 50, 0.06);
+
+      --navy: #101d3a;
+      --navy2: #172747;
+      --blue: #3478f6;
+      --ink: #142344;
+      --line: #dce4f2;
+      --green: #12c99a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+
+    .container { max-width: 1220px; margin: 0 auto; }
+
+    .brand { display: flex; align-items: center; gap: 14px; }
+
+    .brand-logo {
+      width: 46px; height: 46px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), #4f46e5);
+      display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 18px;
+    }
+
+    .brand h1 { font-size: 20px; font-weight: 700; }
+    .brand p { font-size: 13px; color: var(--muted); }
+
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px; margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--surface); padding: 18px 20px;
+      border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow);
+    }
+
+    .stat-label { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    .stat-value { font-size: 28px; font-weight: 800; }
+    .stat-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .card {
+      background: var(--surface); border-radius: var(--radius);
+      padding: 24px; border: 1px solid var(--border); box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+
+    .card-title { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+    .card-desc { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+
+    .form-group { margin-bottom: 14px; }
+
+    .add-student-form {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr auto;
+      gap: 12px;
+      align-items: end;
+    }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      align-items: end;
+    }
+
+    @media (max-width: 860px) {
+      .add-student-form { grid-template-columns: 1fr; }
+    }
+
+    label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; color: var(--text); }
+
+    input, select.input-select {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1;
+      font-size: 13px; color: var(--text); background: #fff; outline: none; font-family: inherit;
+    }
+
+    input:focus, select.input-select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    .btn {
+      padding: 10px 18px; border: none; border-radius: 10px;
+      background: var(--primary); color: #fff; font-size: 13px; font-weight: 700;
+      cursor: pointer; font-family: inherit; white-space: nowrap;
+    }
+
+    .btn:hover { background: var(--primary-dark); }
+
+    .btn-sm {
+      padding: 9px 12px; border-radius: 9px; border: 1px solid var(--border);
+      background: #fff; color: var(--text); font-size: 12px; font-weight: 600;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
+      gap: 6px; font-family: inherit;
+    }
+
+    .btn-sm:hover { background: var(--surface-soft); }
+    .btn-sm.primary { background: #eff6ff; color: var(--primary-dark); border-color: #bfdbfe; }
+    .btn-sm.danger { background: var(--danger-bg); color: var(--danger-text); border-color: #fecaca; }
+
+    .group-switcher {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-soft);
+      padding: 4px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+    }
+
+    .group-btn {
+      border: 0;
+      background: transparent;
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .group-btn.active {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .table-header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 16px;
+    }
+
+    .table-actions {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    }
+
+    .filter-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .pill {
+      padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      background: var(--surface-soft); color: var(--muted); border: 1px solid transparent; cursor: pointer; font-family: inherit;
+    }
+
+    .pill.active { background: #eff6ff; color: var(--primary); border-color: #bfdbfe; }
+
+    .table-wrap { overflow-x: auto; }
+    #attendance-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+
+    #attendance-table th {
+      text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em;
+      color: var(--muted); padding: 12px 14px; border-bottom: 1px solid var(--border); background: #f8fafc;
+    }
+
+    #attendance-table td { padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+
+    .student-info { display: flex; align-items: center; gap: 10px; }
+
+    .avatar {
+      width: 36px; height: 36px; border-radius: 50%; background: #dbeafe;
+      color: var(--primary-dark); font-weight: 700; font-size: 13px;
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+
+    .student-name { font-weight: 600; }
+    .student-id { font-size: 12px; color: var(--muted); }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    }
+
+    .badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .badge.present { background: var(--success-bg); color: var(--success-text); }
+    .badge.late { background: var(--warn-bg); color: var(--warn-text); }
+    .badge.absent { background: var(--danger-bg); color: var(--danger-text); }
+
+    .status-select {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      font-size: 12px;
+      font-weight: 600;
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .qr-page-box { max-width: 520px; margin: 0 auto; }
+
+    .qr-wrapper {
+      background: #f8fafc; border: 2px dashed #cbd5e1; border-radius: 16px;
+      padding: 20px; display: flex; flex-direction: column; align-items: center; text-align: center;
+    }
+
+    #qrcode {
+      background: #fff; padding: 12px; border-radius: 12px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+      margin-bottom: 12px; min-height: 184px; display: grid; place-items: center;
+    }
+
+    .qr-code-id { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+
+    .qr-link-box {
+      width: 100%; background: #fff; border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 10px; font-size: 11px; color: var(--muted);
+      word-break: break-all; margin: 8px 0 12px;
+    }
+
+    .timer-bar {
+      width: 100%; height: 8px; background: var(--surface-soft);
+      border-radius: 999px; overflow: hidden; margin: 6px 0;
+    }
+
+    .timer-fill {
+      width: 100%; height: 100%; background: var(--primary);
+      border-radius: 999px; transition: width 0.4s linear, background-color 0.3s ease;
+    }
+
+    .timer-text {
+      font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--primary-dark);
+    }
+
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; margin-top: 12px; }
+
+    .student-page, .login-page { max-width: 440px; margin: 40px auto; }
+
+    .id-hint { margin-top: 5px; font-size: 12px; color: var(--muted); min-height: 18px; }
+    .id-hint.matched { color: var(--success-text); font-weight: 600; }
+
+    .status-banner {
+      margin-top: 14px; padding: 12px 14px; border-radius: 10px;
+      font-size: 13px; font-weight: 600; display: none;
+    }
+
+    .status-banner.ok { display: block; background: var(--success-bg); color: var(--success-text); }
+    .status-banner.warn { display: block; background: var(--warn-bg); color: var(--warn-text); }
+    .status-banner.err { display: block; background: var(--danger-bg); color: var(--danger-text); }
+
+    .error-note {
+      margin-top: 10px; font-size: 12px; color: var(--danger-text); font-weight: 600;
+    }
+
+    .ok-note {
+      margin-top: 10px; font-size: 12px; color: var(--success-text); font-weight: 600;
+    }
+
+    .sub-view { display: none; }
+    .sub-view.active { display: block; }
+
+    .sch-app { min-height: 100vh; display: flex; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow); background: var(--bg); }
+    .sch-sidebar { width: 245px; background: linear-gradient(180deg, #101c38, #14274b); color: #dbe6ff; padding: 24px 15px; display: flex; flex-direction: column; flex-shrink: 0; }
+    .sch-brand { display: flex; align-items: center; gap: 12px; padding: 5px 7px 34px; }
+    .sch-brand-icon { font-size: 32px; color: #4a8cff; }
+    .sch-brand strong { font-size: 18px; display: block; color: #fff; }
+    .sch-brand small { color: #a9b9d9; font-size: 11px; }
+    .sch-nav a, .sch-nav button { display: flex; align-items: center; gap: 14px; text-decoration: none; color: #bdcbe5; padding: 14px; border-radius: 13px; margin: 5px 0; font-size: 14px; background: transparent; border: 0; width: 100%; text-align: left; cursor: pointer; font-family: inherit; }
+    .sch-nav a.active, .sch-nav a:hover, .sch-nav button:hover { background: #2856a5; color: #fff; }
+    .sch-nav .ico { width: 22px; text-align: center; font-size: 18px; }
+    .sch-profile { margin-top: auto; border-top: 1px solid #344565; padding: 20px 6px 0; display: flex; align-items: center; gap: 10px; }
+    .sch-avatar { width: 42px; height: 42px; border-radius: 50%; background: #eef3ff; color: #20385f; display: grid; place-items: center; font-weight: 800; flex-shrink: 0; }
+    .sch-profile strong { font-size: 13px; display: block; color: #fff; }
+    .sch-profile small { display: block; color: #aab9d4; margin-top: 3px; font-size: 12px; }
+
+    .sch-main { flex: 1; min-width: 0; padding: 20px 24px 36px; }
+    .sch-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 4px 22px; }
+    .sch-school { display: flex; align-items: center; gap: 12px; font-weight: 700; color: var(--ink); }
+    .sch-school-icon { font-size: 26px; color: var(--blue); }
+    .sch-top-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .sch-online { background: #e2fbf3; color: #11966f; padding: 8px 14px; border-radius: 25px; font-size: 12px; font-weight: 700; }
+    .sch-top-avatar { background: #dce5f8; color: var(--ink); border-radius: 50%; width: 38px; height: 38px; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+
+    .sch-panel { border-radius: 17px; padding: 20px; margin-bottom: 22px; }
+    .sch-daily { background: linear-gradient(120deg, #101d3a, #142443); color: #fff; box-shadow: 0 8px 25px #1a315015; }
+    .sch-heading { display: flex; gap: 13px; align-items: flex-start; margin-bottom: 14px; }
+    .sch-heading-icon { font-size: 25px; color: #4a8cff; }
+    .sch-daily h2 { font-size: 20px; margin: 0 0 4px; color: #fff; }
+    .sch-daily p { margin: 0; color: #aebbd3; font-size: 13px; }
+
+    .live-period-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(18, 201, 154, 0.16);
+      border: 1.5px solid var(--green);
+      border-radius: 14px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #a7ffe8;
+    }
+
+    .sch-period-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 11px; }
+    .sch-period { background: #1c2d4c; border: 1px solid #2b4065; border-radius: 14px; padding: 14px 16px; min-height: 78px; position: relative; }
+    .sch-period .time { font-size: 13px; font-weight: 800; color: #7fc2ff; margin-bottom: 5px; }
+    .sch-period strong { font-size: 14px; display: block; color: #fff; }
+    .sch-period.current { border: 2px solid var(--green); background: #173a4b; }
+    .live-pill {
+      display: inline-block;
+      margin-top: 7px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(18, 201, 154, 0.22);
+      color: #6ef7d2;
+    }
+
+    .sch-weekly { background: #fff; border: 1px solid #e1e8f5; box-shadow: 0 5px 20px #20365c0b; }
+    .sch-week-head { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-bottom: 14px; flex-wrap: wrap; }
+    .sch-week-title { display: flex; align-items: center; gap: 12px; }
+    .sch-week-title h2 { font-size: 20px; margin: 0; color: var(--ink); }
+    .sch-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .sch-actions label { font-weight: 700; font-size: 14px; margin: 0; color: var(--ink); }
+    .sch-actions select, .sch-btn, .sch-btn-ghost { border: 1px solid #d2dced; border-radius: 11px; padding: 10px 14px; background: #fff; color: var(--ink); font-weight: 700; font-size: 13px; cursor: pointer; font-family: inherit; }
+    .sch-btn { background: var(--blue); color: #fff; border: 0; }
+    .sch-btn:hover { background: #2365df; }
+    .sch-btn-ghost:hover { background: #f4f7ff; }
+
+    .shift-switch {
+      display: inline-flex;
+      background: #eef2f9;
+      padding: 4px;
+      border-radius: 11px;
+      border: 1px solid #d2dced;
+      gap: 4px;
+    }
+
+    .shift-btn {
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 12px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .shift-btn.active {
+      background: var(--blue);
+      color: #fff;
+    }
+
+    .sch-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 13px; }
+    #schedule { border-collapse: collapse; width: 100%; min-width: 850px; }
+    #schedule th, #schedule td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 12px 13px; text-align: left; }
+    #schedule th { background: #eaf0fc; text-align: center; font-size: 13px; color: var(--ink); }
+    #schedule th:first-child { text-align: left; }
+    #schedule td { font-size: 13px; line-height: 1.4; color: var(--ink); }
+    #schedule td strong { display: block; font-size: 14px; margin-bottom: 3px; }
+    #schedule td span { color: #526381; }
+    .sch-time-cell { background: #f4f7ff; font-weight: 800; white-space: nowrap; }
+    .sch-time-pill { background: #e8efff; padding: 8px 10px; border-radius: 11px; display: block; text-align: center; color: var(--ink); }
+    tr.current-slot td { background: #ecfdf5 !important; }
+    tr.current-slot .sch-time-pill { background: #12c99a; color: #0b251e; font-weight: 800; }
+
+    @media (max-width: 1100px) {
+      .sch-sidebar { width: 205px; }
+      .sch-period-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 700px) {
+      body { padding: 10px; }
+      .sch-app { display: block; }
+      .sch-sidebar { width: 100%; padding: 12px; display: block; }
+      .sch-brand { padding: 5px 7px 12px; }
+      .sch-nav { display: flex; overflow-x: auto; }
+      .sch-nav a, .sch-nav button { white-space: nowrap; padding: 10px; width: auto; }
+      .sch-profile { display: none; }
+      .sch-main { padding: 15px 12px; }
+      .sch-online { display: none; }
+      .sch-period-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="container"></div>
+
+  <script>
+    const FIREBASE_DB_URL = "https://qr-attendance-1e2df-default-rtdb.europe-west1.firebasedatabase.app";
+    const DEFAULT_DURATION_SEC = 120;
+    const DEFAULT_LATE_MIN = 15;
+
+    const TEACHER_USER = "teacher";
+    const TEACHER_PASS = "1234";
+
+    const GROUPS = ["АЖ-24-1", "IT-26", "IT-25", "IT-24"];
+
+    const DEFAULT_ROSTERS = {
+      "АЖ-24-1": [
+        { name: "Айдана Қасымова", id: "ST-2026-001", status: "absent", time: "—", method: "Тізім" },
+        { name: "Нұрсұлтан Төлеуов", id: "ST-2026-002", status: "absent", time: "—", method: "Тізім" },
+        { name: "Мадина Оспанова", id: "ST-2026-003", status: "absent", time: "—", method: "Тізім" },
+        { name: "Ерасыл Мұратұлы", id: "ST-2026-004", status: "absent", time: "—", method: "Тізім" },
+        { name: "Диана Сағындық", id: "ST-2026-005", status: "absent", time: "—", method: "Тізім" },
+        { name: "Әлихан Нұрланов", id: "ST-2026-006", status: "absent", time: "—", method: "Тізім" },
+        { name: "Аружан Ермекова", id: "ST-2026-007", status: "absent", time: "—", method: "Тізім" },
+        { name: "Данияр Сейітов", id: "ST-2026-008", status: "absent", time: "—", method: "Тізім" },
+        { name: "Аяулым Бекова", id: "ST-2026-009", status: "absent", time: "—", method: "Тізім" },
+        { name: "Мирас Жұмабек", id: "ST-2026-010", status: "absent", time: "—", method: "Тізім" }
+      ],
+      "IT-26": [
+        { name: "Ануар Әділхан", id: "IT26-001", status: "present", time: "08:05:10", method: "QR" },
+        { name: "Сәбина Серікқызы", id: "IT26-002", status: "present", time: "08:07:45", method: "QR" },
+        { name: "Темірлан Болатов", id: "IT26-003", status: "late", time: "08:18:20", method: "QR" },
+        { name: "Камила Талғатқызы", id: "IT26-004", status: "absent", time: "—", method: "Тізім" },
+        { name: "Санжар Ахмет", id: "IT26-005", status: "present", time: "08:04:02", method: "QR" },
+        { name: "Жансая Қайрат", id: "IT26-006", status: "absent", time: "—", method: "Тізім" }
+      ],
+      "IT-25": [
+        { name: "Бекзат Нұрғали", id: "IT25-001", status: "present", time: "08:02:15", method: "QR" },
+        { name: "Назерке Марат", id: "IT25-002", status: "late", time: "08:21:00", method: "QR" },
+        { name: "Рамазан Ораз", id: "IT25-003", status: "present", time: "08:06:50", method: "QR" },
+        { name: "Інжу Саматқызы", id: "IT25-004", status: "absent", time: "—", method: "Тізім" }
+      ],
+      "IT-24": [
+        { name: "Алмас Қуаныш", id: "IT24-001", status: "present", time: "08:01:30", method: "QR" },
+        { name: "Томирис Әлімжан", id: "IT24-002", status: "present", time: "08:05:40", method: "QR" },
+        { name: "Дінмұхаммед Ербол", id: "IT24-003", status: "absent", time: "—", method: "Тізім" },
+        { name: "Ақбота Дәулет", id: "IT24-004", status: "late", time: "08:19:12", method: "QR" }
+      ]
+    };
+
+    const SHIFTS = {
+      morning: {
+        label: "Таңғы смен (08:00 – 13:15)",
+        range: "08:00 – 13:15",
+        periods: [
+          { start: "08:00", end: "08:45", time: "08:00 – 08:45 • 1-пар", title: "1-пар (1-бөлім, 45 мин)" },
+          { start: "08:45", end: "08:50", time: "08:45 – 08:50 • Үзіліс", title: "Пар ішіндегі үзіліс (5 мин)" },
+          { start: "08:50", end: "09:35", time: "08:50 – 09:35 • 1-пар", title: "1-пар (2-бөлім, 45 мин)" },
+          { start: "09:35", end: "09:45", time: "09:35 – 09:45 • Үзіліс", title: "1-пардан кейінгі үзіліс (10 мин)" },
+          { start: "09:45", end: "10:30", time: "09:45 – 10:30 • 2-пар", title: "2-пар (1-бөлім, 45 мин)" },
+          { start: "10:30", end: "10:35", time: "10:30 – 10:35 • Үзіліс", title: "Пар ішіндегі үзіліс (5 мин)" },
+          { start: "10:35", end: "11:20", time: "10:35 – 11:20 • 2-пар", title: "2-пар (2-бөлім, 45 мин)" },
+          { start: "11:20", end: "11:40", time: "11:20 – 11:40 • Үзіліс", title: "2-пардан кейінгі үзіліс (20 мин)" },
+          { start: "11:40", end: "12:25", time: "11:40 – 12:25 • 3-пар", title: "3-пар (1-бөлім, 45 мин)" },
+          { start: "12:25", end: "12:30", time: "12:25 – 12:30 • Үзіліс", title: "Пар ішіндегі үзіліс (5 мин)" },
+          { start: "12:30", end: "13:15", time: "12:30 – 13:15 • 3-пар", title: "3-пар (2-бөлім, 45 мин)" }
+        ],
+        slots: ["08:00 – 08:45", "08:50 – 09:35", "09:45 – 10:30", "10:35 – 11:20", "11:40 – 12:25", "12:30 – 13:15"]
+      },
+      afternoon: {
+        label: "Түскі смен (14:00 – 19:15)",
+        range: "14:00 – 19:15",
+        periods: [
+          { start: "14:00", end: "14:45", time: "14:00 – 14:45 • 1-пар", title: "1-пар (1-бөлім, 45 мин)" },
+          { start: "14:45", end: "14:50", time: "14:45 – 14:50 • Үзіліс", title: "Пар ішіндегі үзіліс (5 мин)" },
+          { start: "14:50", end: "15:35", time: "14:50 – 15:35 • 1-пар", title: "1-пар (2-бөлім, 45 мин)" },
+          { start: "15:35", end: "15:45", time: "15:35 – 15:45 • Үзіліс", title: "1-пардан кейінгі үзіліс (10 мин)" },
+          { start: "15:45", end: "16:30", time: "15:45 – 16:30 • 2-пар", title: "2-пар (1-бөлім, 45 мин)" },
+          { start: "16:30", end: "16:35", time: "16:30 – 16:35 • Үзіліс", title: "Пар ішіндегі үзіліс (5 мин)" },
+          { start: "16:35", end: "17:20", time: "16:35 – 17:20 • 2-пар", title: "2-пар (2-бөлім, 45 мин)" },
+          { start: "17:20", end: "17:40", time: "17:20 – 17:40 • Үзіліс", title: "2-пардан кейінгі үзіліс (20 мин)" },
+          { start: "17:40", end: "18:25", time: "17:40 – 18:25 • 3-пар", title: "3-пар (1-бөлім, 45 мин)" },
+          { start: "18:25", end: "18:30", time: "18:25 – 18:30 • Үзіліс", title: "Пар ішіндегі үзіліс (5 мин)" },
+          { start: "18:30", end: "19:15", time: "18:30 – 19:15 • 3-пар", title: "3-пар (2-бөлім, 45 мин)" }
+        ],
+        slots: ["14:00 – 14:45", "14:50 – 15:35", "15:45 – 16:30", "16:35 – 17:20", "17:40 – 18:25", "18:30 – 19:15"]
+      }
+    };
+
+    const BASE_WEEKLY_LESSONS = [
+      [
+        ["Математика", "Төлегенова А.А. • 204 каб."],
+        ["Қазақ тілі", "Баймұратова Г.Н. • 201 каб."],
+        ["Информатика", "Қасымов Д.К. • 103 каб."],
+        ["Ағылшын тілі", "Ибраева А. • 205 каб."],
+        ["Физика", "Сатыбалдиев Е. • 301 каб."]
+      ],
+      [
+        ["Информатика", "Қасымов Д.К. • 103 каб."],
+        ["Математика", "Төлегенова А.А. • 204 каб."],
+        ["Қазақ тілі", "Баймұратова Г.Н. • 201 каб."],
+        ["Физика", "Сатыбалдиев Е. • 301 каб."],
+        ["Қазақстан тарихы", "Жақсылықов Б.С. • 302 каб."]
+      ],
+      [
+        ["Ағылшын тілі", "Ибраева А. • 205 каб."],
+        ["Физика", "Сатыбалдиев Е. • 301 каб."],
+        ["Математика", "Төлегенова А.А. • 204 каб."],
+        ["Биология", "Ахметова Ж.М. • 303 каб."],
+        ["География", "Тұрсынова М. • 305 каб."]
+      ],
+      [
+        ["Қазақстан тарихы", "Жақсылықов Б.С. • 302 каб."],
+        ["Информатика", "Қасымов Д.К. • 103 каб."],
+        ["Ағылшын тілі", "Ибраева А. • 205 каб."],
+        ["Қазақ тілі", "Баймұратова Г.Н. • 201 каб."],
+        ["Әдебиет", "Қалиева А. • 202 каб."]
+      ],
+      [
+        ["Биология", "Ахметова Ж.М. • 303 каб."],
+        ["География", "Тұрсынова М. • 305 каб."],
+        ["Физика", "Сатыбалдиев Е. • 301 каб."],
+        ["Математика", "Төлегенова А.А. • 204 каб."],
+        ["Дене шынықтыру", "Нұрланұлы Р. • Спорт зал"]
+      ],
+      [
+        ["Дене шынықтыру", "Нұрланұлы Р. • Спорт зал"],
+        ["Әдебиет", "Қалиева А. • 202 каб."],
+        ["Қазақстан тарихы", "Жақсылықов Б.С. • 302 каб."],
+        ["География", "Тұрсынова М. • 305 каб."],
+        ["Биология", "Ахметова Ж.М. • 303 каб."]
+      ]
+    ];
+
+    function timeToMinutes(hhmm) {
+      const [h, m] = String(hhmm || "00:00").split(":").map(Number);
+      return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+    }
+
+    function getCurrentMinutesNow() {
+      const d = new Date();
+      return d.getHours() * 60 + d.getMinutes();
+    }
+
+    function getCurrentPeriodInfo(shiftKey) {
+      const shift = SHIFTS[shiftKey] || SHIFTS.morning;
+      const nowMin = getCurrentMinutesNow();
+      const idx = shift.periods.findIndex((p) => {
+        const s = timeToMinutes(p.start);
+        const e = timeToMinutes(p.end);
+        return nowMin >= s && nowMin < e;
+      });
+      return {
+        index: idx,
+        period: idx >= 0 ? shift.periods[idx] : null
+      };
+    }
+
+    function isSlotCurrentNow(slotStr) {
+      const parts = String(slotStr || "").split("–").map((s) => s.trim());
+      if (parts.length !== 2) return false;
+      const nowMin = getCurrentMinutesNow();
+      return nowMin >= timeToMinutes(parts[0]) && nowMin < timeToMinutes(parts[1]);
+    }
+
+    function getScheduleForGroup(groupName) {
+      const groupIdx = Math.max(0, GROUPS.indexOf(groupName));
+      return BASE_WEEKLY_LESSONS.map((row, rIdx) =>
+        row.map((cell, cIdx) => {
+          const shiftedCell = BASE_WEEKLY_LESSONS[(rIdx + groupIdx) % BASE_WEEKLY_LESSONS.length][(cIdx + groupIdx) % row.length];
+          return [shiftedCell[0], `${shiftedCell[1]} (${groupName})`];
+        })
+      );
+    }
+
+    const hasFirebase = Boolean(FIREBASE_DB_URL && !FIREBASE_DB_URL.includes("YOUR-PROJECT-ID"));
+    const ACTIVE_GROUP_KEY = "qr_att_active_group";
+    const ACTIVE_SHIFT_KEY = "qr_att_active_shift";
+    const SETTINGS_KEY = "qr_att_settings";
+    const AUTH_KEY = "qr_att_teacher_authed";
+    let firebaseLastError = "";
+
+    function isTeacherAuthed() {
+      return sessionStorage.getItem(AUTH_KEY) === "1";
+    }
+
+    function setTeacherAuthed(val) {
+      if (val) sessionStorage.setItem(AUTH_KEY, "1");
+      else sessionStorage.removeItem(AUTH_KEY);
+    }
+
+    function loadSettings() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+        const qrDurationSec = Number(parsed.qrDurationSec);
+        const lateThresholdMin = Number(parsed.lateThresholdMin);
+        return {
+          qrDurationSec: Number.isFinite(qrDurationSec) && qrDurationSec >= 15 && qrDurationSec <= 3600
+            ? Math.round(qrDurationSec)
+            : DEFAULT_DURATION_SEC,
+          lateThresholdMin: Number.isFinite(lateThresholdMin) && lateThresholdMin >= 1 && lateThresholdMin <= 180
+            ? Math.round(lateThresholdMin)
+            : DEFAULT_LATE_MIN
+        };
+      } catch {
+        return { qrDurationSec: DEFAULT_DURATION_SEC, lateThresholdMin: DEFAULT_LATE_MIN };
+      }
+    }
+
+    function saveSettings(nextSettings) {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(nextSettings));
+    }
+
+    function getSessionId(groupName) {
+      return `lesson-${encodeURIComponent(groupName)}`;
+    }
+
+    function getLocalKey(groupName) {
+      return `qr_att_students_${getSessionId(groupName)}`;
+    }
+
+    function loadActiveGroup() {
+      const saved = localStorage.getItem(ACTIVE_GROUP_KEY);
+      return GROUPS.includes(saved) ? saved : "АЖ-24-1";
+    }
+
+    function saveActiveGroup(groupName) {
+      localStorage.setItem(ACTIVE_GROUP_KEY, groupName);
+    }
+
+    function loadActiveShift() {
+      const saved = localStorage.getItem(ACTIVE_SHIFT_KEY);
+      return saved === "afternoon" ? "afternoon" : "morning";
+    }
+
+    function saveActiveShift(shiftKey) {
+      localStorage.setItem(ACTIVE_SHIFT_KEY, shiftKey);
+    }
+
+    async function firebaseRequest(path, options = {}) {
+      const cleanBase = FIREBASE_DB_URL.replace(/\/+$/, "");
+      const url = `${cleanBase}/${path}.json`;
+      let response;
+      try {
+        response = await fetch(url, {
+          ...options,
+          headers: { "Content-Type": "application/json", ...(options.headers || {}) }
+        });
+      } catch {
+        throw new Error("Firebase серверіне қосылу мүмкін болмады. Интернет байланысын тексеріңіз.");
+      }
+
+      const raw = await response.text();
+      let data = null;
+      try { data = raw ? JSON.parse(raw) : null; } catch { data = raw; }
+
+      if (!response.ok || (data && typeof data === "object" && data.error)) {
+        const detail = data && typeof data === "object" && data.error
+          ? data.error
+          : (typeof data === "string" ? data : response.statusText);
+        throw new Error(`Firebase қатесі (${response.status}): ${detail || "Белгісіз қате"}`);
+      }
+      return data;
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const isStudentPage = params.get("page") === "student";
+
+    function normalizeId(id) {
+      return String(id || "").trim().toUpperCase();
+    }
+
+    function normalizeName(name) {
+      return String(name || "").trim().replace(/\s+/g, " ");
+    }
+
+    function nowTimeStr() {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
+    }
+
+    function getInitials(name) {
+      return String(name || "?")
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((w) => w[0]?.toUpperCase() || "")
+        .join("");
+    }
+
+    function statusBadge(status) {
+      if (status === "present") return `<span class="badge present">Қатысты</span>`;
+      if (status === "late") return `<span class="badge late">Кешікті</span>`;
+      return `<span class="badge absent">Жоқ</span>`;
+    }
+
+    function buildStudentUrl(token, groupName) {
+      const url = new URL(window.location.href);
+      url.search = "";
+      url.hash = "";
+      url.searchParams.set("page", "student");
+      url.searchParams.set("token", token);
+      url.searchParams.set("group", groupName);
+      return url.toString();
+    }
+
+    function getGroupRosterList(groupName) {
+      const key = getLocalKey(groupName);
+      const raw = localStorage.getItem(key);
+      if (raw !== null) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        } catch {
+          // ignore
+        }
+      }
+      const seeded = (DEFAULT_ROSTERS[groupName] || []).map((st) => ({ ...st }));
+      localStorage.setItem(key, JSON.stringify(seeded));
+      return seeded;
+    }
+
+    function saveGroupRosterList(groupName, list) {
+      localStorage.setItem(getLocalKey(groupName), JSON.stringify(list));
+    }
+
+    async function syncGroupToFirebase(groupName, list) {
+      if (!hasFirebase) return;
+      try {
+        const sid = getSessionId(groupName);
+        await firebaseRequest(`sessions/${sid}/students`, {
+          method: "PUT",
+          body: JSON.stringify(list)
+        });
+        firebaseLastError = "";
+      } catch (err) {
+        firebaseLastError = err.message || "Firebase сақтау қатесі";
+      }
+    }
+
+    async function fetchGroupFromFirebase(groupName) {
+      if (!hasFirebase) return null;
+      const sid = getSessionId(groupName);
+      const data = await firebaseRequest(`sessions/${sid}/students`);
+      return Array.isArray(data) ? data : null;
+    }
+
+    async function syncActiveTokenToFirebase(groupName, token, expiresAt) {
+      if (!hasFirebase) return;
+      try {
+        const sid = getSessionId(groupName);
+        await firebaseRequest(`sessions/${sid}/activeToken`, {
+          method: "PUT",
+          body: JSON.stringify({ token, expiresAt, updatedAt: Date.now() })
+        });
+      } catch {
+        // ignore transient network errors
+      }
+    }
+
+    async function validateTokenWithFirebase(groupName, scannedToken) {
+      if (!hasFirebase) return { valid: true };
+      try {
+        const sid = getSessionId(groupName);
+        const tokenObj = await firebaseRequest(`sessions/${sid}/activeToken`);
+        if (!tokenObj || !tokenObj.token) return { valid: true };
+        if (tokenObj.token !== scannedToken) {
+          return { valid: false, reason: "Бұл QR-код ескірген. Экрандағы жаңа QR-кодты сканерлеңіз." };
+        }
+        if (tokenObj.expiresAt && Date.now() > tokenObj.expiresAt) {
+          return { valid: false, reason: "QR-кодтың уақыты аяқталды. Жаңа кодты сканерлеңіз." };
+        }
+        return { valid: true };
+      } catch {
+        return { valid: true };
+      }
+    }
+
+    async function addOrUpdateStudentInGroup(groupName, rawName, rawId) {
+      const cleanName = normalizeName(rawName);
+      const cleanId = normalizeId(rawId);
+      if (!cleanName || !cleanId) {
+        throw new Error("Оқушының аты-жөні мен ID-ін толтырыңыз.");
+      }
+
+      const list = getGroupRosterList(groupName);
+      const tStr = nowTimeStr();
+      const idx = list.findIndex((item) => normalizeId(item.id) === cleanId);
+
+      const studentRecord = {
+        name: cleanName,
+        id: cleanId,
+        status: "present",
+        time: tStr,
+        method: "Қолмен"
+      };
+
+      if (idx >= 0) {
+        list[idx] = { ...list[idx], ...studentRecord };
+      } else {
+        list.push(studentRecord);
+      }
+
+      saveGroupRosterList(groupName, list);
+      await syncGroupToFirebase(groupName, list);
+      return list;
+    }
+
+    async function updateStudentStatusInGroup(groupName, studentId, newStatus) {
+      const validStatus = ["present", "late", "absent"].includes(newStatus) ? newStatus : "absent";
+      const list = getGroupRosterList(groupName);
+      const idx = list.findIndex((item) => normalizeId(item.id) === normalizeId(studentId));
+      if (idx < 0) return list;
+
+      list[idx] = {
+        ...list[idx],
+        status: validStatus,
+        time: validStatus === "absent" ? "—" : (list[idx].time && list[idx].time !== "—" ? list[idx].time : nowTimeStr()),
+        method: validStatus === "absent" ? "Тізім" : (list[idx].method || "Қолмен")
+      };
+
+      saveGroupRosterList(groupName, list);
+      await syncGroupToFirebase(groupName, list);
+      return list;
+    }
+
+    async function resetGroupStatuses(groupName) {
+      const list = getGroupRosterList(groupName).map((st) => ({
+        ...st,
+        status: "absent",
+        time: "—",
+        method: "Тізім"
+      }));
+      saveGroupRosterList(groupName, list);
+      await syncGroupToFirebase(groupName, list);
+      return list;
+    }
+
+    // ==================== STUDENT PAGE ====================
+    if (isStudentPage) {
+      const scannedToken = params.get("token") || "QR-001";
+      const targetGroup = GROUPS.includes(params.get("group")) ? params.get("group") : loadActiveGroup();
+
+      document.getElementById("app").innerHTML = `
+        <div class="student-page">
+          <div class="card">
+            <div class="brand" style="margin-bottom: 16px;">
+              <div class="brand-logo">QR</div>
+              <div>
+                <h1 style="font-size: 18px;">Сабаққа тіркелу</h1>
+                <p>Топ: <strong>${targetGroup}</strong> • Токен: <strong>${scannedToken}</strong></p>
+              </div>
+            </div>
+
+            <form id="student-form">
+              <div class="form-group">
+                <label for="st-name">Аты-жөніңіз</label>
+                <input id="st-name" type="text" placeholder="Мысалы: Айдана Қасымова" autocomplete="off" required />
+              </div>
+              <div class="form-group">
+                <label for="st-id">Студенттік ID</label>
+                <input id="st-id" type="text" placeholder="Мысалы: ST-2026-001" required />
+                <div id="st-id-hint" class="id-hint">Өз ID-іңізді енгізіңіз.</div>
+              </div>
+              <button type="submit" class="btn" id="st-submit-btn">Тіркелуді растау</button>
+            </form>
+
+            <div id="banner" class="status-banner"></div>
+          </div>
+        </div>
+      `;
+
+      fetchGroupFromFirebase(targetGroup).then((remoteList) => {
+        if (remoteList) saveGroupRosterList(targetGroup, remoteList);
+      }).catch(() => {});
+
+      const idInput = document.getElementById("st-id");
+      const nameInput = document.getElementById("st-name");
+      const hintEl = document.getElementById("st-id-hint");
+
+      idInput.addEventListener("input", () => {
+        const normId = normalizeId(idInput.value);
+        if (!normId) {
+          hintEl.textContent = "Өз ID-іңізді енгізіңіз.";
+          hintEl.className = "id-hint";
+          return;
+        }
+        const list = getGroupRosterList(targetGroup);
+        const found = list.find((s) => normalizeId(s.id) === normId);
+        if (found) {
+          hintEl.textContent = `Тізімнен табылды: ${found.name} (${found.id})`;
+          hintEl.className = "id-hint matched";
+          if (!nameInput.value.trim()) nameInput.value = found.name;
+        } else {
+          hintEl.textContent = "Жаңа ID — тіркелгенде топ тізіміне қосылады.";
+          hintEl.className = "id-hint";
+        }
+      });
+
+      document.getElementById("student-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const banner = document.getElementById("banner");
+        const submitBtn = document.getElementById("st-submit-btn");
+        const fullName = normalizeName(nameInput.value);
+        const studentId = normalizeId(idInput.value);
+
+        banner.className = "status-banner";
+        banner.style.display = "none";
+
+        if (!fullName || !studentId) {
+          banner.className = "status-banner err";
+          banner.textContent = "Аты-жөніңіз бен студенттік ID-ді толтырыңыз.";
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Тексерілуде...";
+
+        try {
+          const tokenCheck = await validateTokenWithFirebase(targetGroup, scannedToken);
+          if (!tokenCheck.valid) {
+            throw new Error(tokenCheck.reason);
+          }
+
+          const latestRemote = await fetchGroupFromFirebase(targetGroup).catch(() => null);
+          const list = latestRemote || getGroupRosterList(targetGroup);
+          const existingIdx = list.findIndex((s) => normalizeId(s.id) === studentId);
+          const existing = existingIdx >= 0 ? list[existingIdx] : null;
+
+          if (existing && (existing.status === "present" || existing.status === "late")) {
+            throw new Error(`${existing.name} (${existing.id}) тіркеліп қойған (${existing.time}). Қайта тіркелуге болмайды.`);
+          }
+
+          const tStr = nowTimeStr();
+
+          if (existing) {
+            list[existingIdx] = {
+              ...existing,
+              name: fullName || existing.name,
+              status: "present",
+              time: tStr,
+              method: "QR"
+            };
+          } else {
+            list.push({
+              name: fullName,
+              id: studentId,
+              status: "present",
+              time: tStr,
+              method: "QR"
+            });
+          }
+
+          saveGroupRosterList(targetGroup, list);
+          await syncGroupToFirebase(targetGroup, list);
+
+          banner.className = "status-banner ok";
+          banner.textContent = `Тіркелу сәтті өтті! ${fullName} (${studentId}) — Қатысты (${tStr}).`;
+          submitBtn.textContent = "Тіркелді ✓";
+        } catch (err) {
+          banner.className = "status-banner err";
+          banner.textContent = err.message || "Тіркелу кезінде қате шықты.";
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Тіркелуді растау";
+        }
+      });
+    } else {
+      // ==================== TEACHER / SCHEDULE DASHBOARD ====================
+      let activeGroup = loadActiveGroup();
+      let activeShift = loadActiveShift();
+      let settings = loadSettings();
+      let activeFilter = "all";
+      let activeSubView = "attendance";
+      let remainingSec = settings.qrDurationSec;
+      let currentToken = "";
+      let currentExpiresAt = Date.now() + settings.qrDurationSec * 1000;
+
+      function generateToken() {
+        const rand = Math.random().toString(36).substring(2, 7).toUpperCase();
+        return `QR-${rand}-${Date.now().toString().slice(-4)}`;
+      }
+
+      function renderLoginScreen() {
+        document.getElementById("app").innerHTML = `
+          <div class="login-page">
+            <div class="card">
+              <div class="brand" style="margin-bottom: 18px;">
+                <div class="brand-logo">QR</div>
+                <div>
+                  <h1 style="font-size: 18px;">Мұғалім панеліне кіру</h1>
+                  <p>Жүйеге логин және пароль арқылы өтіңіз</p>
+                </div>
+              </div>
+
+              <form id="teacher-login-form">
+                <div class="form-group">
+                  <label for="login-user">Логин</label>
+                  <input id="login-user" type="text" placeholder="teacher" autocomplete="username" required />
+                </div>
+                <div class="form-group">
+                  <label for="login-pass">Пароль</label>
+                  <input id="login-pass" type="password" placeholder="••••" autocomplete="current-password" required />
+                </div>
+                <button type="submit" class="btn" style="width: 100%;">Кіру</button>
+              </form>
+              <div id="login-error" class="error-note"></div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById("teacher-login-form")?.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const u = document.getElementById("login-user").value.trim();
+          const p = document.getElementById("login-pass").value;
+          const errEl = document.getElementById("login-error");
+
+          if (u === TEACHER_USER && p === TEACHER_PASS) {
+            setTeacherAuthed(true);
+            renderShell();
+          } else {
+            errEl.textContent = "Логин немесе пароль қате.";
+          }
+        });
+      }
+
+      async function selectGroup(nextGroup) {
+        if (!GROUPS.includes(nextGroup)) return;
+        activeGroup = nextGroup;
+        saveActiveGroup(activeGroup);
+        const remote = await fetchGroupFromFirebase(activeGroup).catch(() => null);
+        if (remote) saveGroupRosterList(activeGroup, remote);
+        renderShell();
+      }
+
+      function renderShell() {
+        if (!isTeacherAuthed()) {
+          renderLoginScreen();
+          return;
+        }
+
+        document.getElementById("app").innerHTML = `
+          <div class="sch-app">
+            <aside class="sch-sidebar">
+              <div class="sch-brand">
+                <div class="sch-brand-icon">🎓</div>
+                <div>
+                  <strong>QR-Attendance</strong>
+                  <small>Тіркеу және сабақ кестесі</small>
+                </div>
+              </div>
+
+              <nav class="sch-nav">
+                <button type="button" id="nav-attendance" class="${activeSubView === "attendance" ? "active" : ""}">
+                  <span class="ico">📋</span> Қатысу журналы
+                </button>
+                <button type="button" id="nav-qr" class="${activeSubView === "qr" ? "active" : ""}">
+                  <span class="ico">📱</span> Динамикалық QR
+                </button>
+                <button type="button" id="nav-settings" class="${activeSubView === "settings" ? "active" : ""}">
+                  <span class="ico">⚙️</span> Параметрлер
+                </button>
+                <button type="button" id="nav-schedule" class="${activeSubView === "schedule" ? "active" : ""}">
+                  <span class="ico">🗓️</span> Сабақ кестесі
+                </button>
+              </nav>
+
+              <div class="sch-profile">
+                <div class="sch-avatar">МТ</div>
+                <div style="flex:1;">
+                  <strong>Мұғалім панелі</strong>
+                  <small id="sidebar-group-label">Топ: ${activeGroup}</small>
+                </div>
+                <button type="button" class="btn-sm" id="logout-btn">Шығу</button>
+              </div>
+            </aside>
+
+            <main class="sch-main">
+              <div class="sch-topbar">
+                <div class="sch-school">
+                  <span class="sch-school-icon">🏫</span>
+                  <span>Қатаң тіркелу жүйесі • ${activeGroup}</span>
+                </div>
+                <div class="sch-top-right">
+                  <div class="group-switcher" id="group-switcher">
+                    ${GROUPS.map((g) => `<button type="button" class="group-btn ${g === activeGroup ? "active" : ""}" data-group="${g}">${g}</button>`).join("")}
+                  </div>
+                  <span class="sch-online" id="sync-status">${hasFirebase ? "Firebase қосулы" : "Жергілікті режим"}</span>
+                  <div class="sch-top-avatar">${activeGroup.slice(0, 2)}</div>
+                </div>
+              </div>
+
+              <section class="stats" id="stats-row"></section>
+
+              <div id="view-attendance" class="sub-view ${activeSubView === "attendance" ? "active" : ""}">
+                <div class="card">
+                  <div class="card-title">Оқушыны қолмен қосу немесе жаңарту</div>
+                  <div class="card-desc">Оқушының аты-жөні мен ID-ін енгізсеңіз, автоматты түрде «Қатысты» күйінде тіркеледі.</div>
+                  <form class="add-student-form" id="add-student-form">
+                    <div>
+                      <label for="new-st-name">Аты-жөні</label>
+                      <input id="new-st-name" type="text" placeholder="Мысалы: Әсел Серікқызы" required />
+                    </div>
+                    <div>
+                      <label for="new-st-id">Студенттік ID</label>
+                      <input id="new-st-id" type="text" placeholder="ST-2026-011" required />
+                    </div>
+                    <button type="submit" class="btn">Қосу / Сақтау</button>
+                  </form>
+                  <div id="form-error" class="error-note"></div>
+                </div>
+
+                <div class="card">
+                  <div class="table-header">
+                    <div class="filter-pills" id="filter-pills">
+                      <button type="button" class="pill ${activeFilter === "all" ? "active" : ""}" data-filter="all">Барлығы</button>
+                      <button type="button" class="pill ${activeFilter === "present" ? "active" : ""}" data-filter="present">Қатысты</button>
+                      <button type="button" class="pill ${activeFilter === "late" ? "active" : ""}" data-filter="late">Кешікті</button>
+                      <button type="button" class="pill ${activeFilter === "absent" ? "active" : ""}" data-filter="absent">Жоқ</button>
+                    </div>
+                    <div class="table-actions">
+                      <button type="button" class="btn-sm primary" id="refresh-btn">Жаңарту</button>
+                      <button type="button" class="btn-sm danger" id="reset-btn">Күйді тазарту</button>
+                    </div>
+                  </div>
+
+                  <div class="table-wrap">
+                    <table id="attendance-table">
+                      <thead>
+                        <tr>
+                          <th>Студент</th>
+                          <th>Күйі</th>
+                          <th>Уақыты</th>
+                          <th>Тәсіл</th>
+                          <th>Өзгерту</th>
+                        </tr>
+                      </thead>
+                      <tbody id="attendance-tbody"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <div id="view-qr" class="sub-view ${activeSubView === "qr" ? "active" : ""}">
+                <div class="card qr-page-box">
+                  <div class="card-title">Динамикалық QR-код (${activeGroup})</div>
+                  <div class="card-desc">QR-код әр <span id="qr-desc-sec">${settings.qrDurationSec}</span> секунд сайын автоматты жаңарады.</div>
+                  <div class="qr-wrapper">
+                    <div id="qrcode"></div>
+                    <div class="qr-code-id" id="qr-token-label">Токен: —</div>
+                    <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
+                    <div class="timer-text" id="timer-text">${remainingSec} сек қалды</div>
+                    <div class="qr-link-box" id="qr-url-box"></div>
+                    <div class="btn-row">
+                      <button type="button" class="btn-sm primary" id="regen-qr-btn">Қазір жаңарту</button>
+                      <a class="btn-sm" id="open-student-link" href="#" target="_blank" rel="noopener">Студент бетін ашу</a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div id="view-settings" class="sub-view ${activeSubView === "settings" ? "active" : ""}">
+                <div class="card">
+                  <div class="card-title">QR және тіркелу параметрлері (${activeGroup})</div>
+                  <div class="card-desc">QR кодының жаңару аралығы мен кешігу уақытының шегін баптаңыз.</div>
+                  <form id="settings-form" class="settings-grid">
+                    <div>
+                      <label for="set-qr-duration">QR жаңару уақыты (сек, 15–3600)</label>
+                      <input id="set-qr-duration" type="number" min="15" max="3600" value="${settings.qrDurationSec}" required />
+                    </div>
+                    <div>
+                      <label for="set-late-min">Кешігу шегі (минут, 1–180)</label>
+                      <input id="set-late-min" type="number" min="1" max="180" value="${settings.lateThresholdMin}" required />
+                    </div>
+                    <div>
+                      <button type="submit" class="btn">Параметрлерді сақтау</button>
+                    </div>
+                  </form>
+                  <div id="settings-msg" class="ok-note"></div>
+                </div>
+              </div>
+
+              <div id="view-schedule" class="sub-view ${activeSubView === "schedule" ? "active" : ""}">
+                <div class="sch-panel sch-daily">
+                  <div class="sch-heading">
+                    <div class="sch-heading-icon">🕒</div>
+                    <div>
+                      <h2>Күнделікті сабақ және үзіліс кестесі (${activeGroup})</h2>
+                      <p id="shift-range-desc">${SHIFTS[activeShift].label}</p>
+                    </div>
+                  </div>
+
+                  <div id="live-period-banner" class="live-period-banner"></div>
+
+                  <div class="sch-period-grid" id="daily-periods"></div>
+                </div>
+
+                <div class="sch-panel sch-weekly">
+                  <div class="sch-week-head">
+                    <div class="sch-week-title">
+                      <h2>Апталық кесте • ${activeGroup}</h2>
+                    </div>
+                    <div class="sch-actions">
+                      <label for="schedule-group-select">Топ:</label>
+                      <select id="schedule-group-select">
+                        ${GROUPS.map((g) => `<option value="${g}" ${g === activeGroup ? "selected" : ""}>${g}</option>`).join("")}
+                      </select>
+
+                      <div class="shift-switch" id="shift-switch">
+                        <button type="button" class="shift-btn ${activeShift === "morning" ? "active" : ""}" data-shift="morning">Таңғы</button>
+                        <button type="button" class="shift-btn ${activeShift === "afternoon" ? "active" : ""}" data-shift="afternoon">Түскі</button>
+                      </div>
+
+                      <label for="day-select">Күн:</label>
+                      <select id="day-select">
+                        <option value="all">Барлық күн</option>
+                        <option value="0">Дүйсенбі</option>
+                        <option value="1">Сейсенбі</option>
+                        <option value="2">Сәрсенбі</option>
+                        <option value="3">Бейсенбі</option>
+                        <option value="4">Жұма</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="sch-table-wrap">
+                    <table id="schedule">
+                      <thead>
+                        <tr id="schedule-head-row"></tr>
+                      </thead>
+                      <tbody id="schedule-body"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </main>
+          </div>
+        `;
+
+        bindDashboardEvents();
+        renderAttendance();
+        renderQrCode(false);
+        renderSchedule();
+      }
+
+      function renderStats(list) {
+        const total = list.length;
+        const present = list.filter((s) => s.status === "present").length;
+        const late = list.filter((s) => s.status === "late").length;
+        const absent = list.filter((s) => s.status === "absent").length;
+        const pct = total ? Math.round(((present + late) / total) * 100) : 0;
+
+        document.getElementById("stats-row").innerHTML = `
+          <div class="stat-card">
+            <div class="stat-label">Барлық студент</div>
+            <div class="stat-value">${total}</div>
+            <div class="stat-sub">Топ: ${activeGroup}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Қатысты</div>
+            <div class="stat-value" style="color: var(--success-text);">${present}</div>
+            <div class="stat-sub">Уақытылы тіркелген</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Кешікті</div>
+            <div class="stat-value" style="color: var(--warn-text);">${late}</div>
+            <div class="stat-sub">Кешігу шегі: ${settings.lateThresholdMin} мин</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Қатысу пайызы</div>
+            <div class="stat-value" style="color: var(--primary);">${pct}%</div>
+            <div class="stat-sub">Жоқ: ${absent}</div>
+          </div>
+        `;
+      }
+
+      function renderAttendance() {
+        const list = getGroupRosterList(activeGroup);
+        renderStats(list);
+
+        const syncEl = document.getElementById("sync-status");
+        if (syncEl) {
+          if (firebaseLastError) {
+            syncEl.textContent = "Firebase қатесі";
+            syncEl.title = firebaseLastError;
+          } else {
+            syncEl.textContent = hasFirebase ? "Firebase синхрон" : "Жергілікті сақтау";
+          }
+        }
+
+        const filtered = activeFilter === "all"
+          ? list
+          : list.filter((s) => s.status === activeFilter);
+
+        const tbody = document.getElementById("attendance-tbody");
+        if (!filtered.length) {
+          tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color: var(--muted); padding: 24px;">Бұл сүзгі бойынша жазба жоқ.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = filtered.map((st) => `
+          <tr>
+            <td>
+              <div class="student-info">
+                <div class="avatar">${getInitials(st.name)}</div>
+                <div>
+                  <div class="student-name">${st.name}</div>
+                  <div class="student-id">${st.id}</div>
+                </div>
+              </div>
+            </td>
+            <td>${statusBadge(st.status)}</td>
+            <td>${st.time || "—"}</td>
+            <td>${st.method || "Тізім"}</td>
+            <td>
+              <select class="status-select" data-id="${st.id}">
+                <option value="present" ${st.status === "present" ? "selected" : ""}>Қатысты</option>
+                <option value="late" ${st.status === "late" ? "selected" : ""}>Кешікті</option>
+                <option value="absent" ${st.status === "absent" ? "selected" : ""}>Жоқ</option>
+              </select>
+            </td>
+          </tr>
+        `).join("");
+
+        tbody.querySelectorAll(".status-select").forEach((sel) => {
+          sel.addEventListener("change", async (e) => {
+            const stId = e.target.getAttribute("data-id");
+            await updateStudentStatusInGroup(activeGroup, stId, e.target.value);
+            renderAttendance();
+          });
+        });
+      }
+
+      function renderQrCode(resetTimer = true) {
+        if (resetTimer || !currentToken) {
+          currentToken = generateToken();
+          remainingSec = settings.qrDurationSec;
+          currentExpiresAt = Date.now() + settings.qrDurationSec * 1000;
+          syncActiveTokenToFirebase(activeGroup, currentToken, currentExpiresAt);
+        }
+
+        const url = buildStudentUrl(currentToken, activeGroup);
+        const qrContainer = document.getElementById("qrcode");
+        if (!qrContainer) return;
+
+        qrContainer.innerHTML = "";
+        if (typeof QRCode !== "undefined") {
+          new QRCode(qrContainer, {
+            text: url,
+            width: 160,
+            height: 160,
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        } else {
+          qrContainer.textContent = "QR кітапханасы жүктелмеді";
+        }
+
+        const descSecEl = document.getElementById("qr-desc-sec");
+        const tokenEl = document.getElementById("qr-token-label");
+        const urlBoxEl = document.getElementById("qr-url-box");
+        const linkEl = document.getElementById("open-student-link");
+        if (descSecEl) descSecEl.textContent = String(settings.qrDurationSec);
+        if (tokenEl) tokenEl.textContent = `Токен: ${currentToken}`;
+        if (urlBoxEl) urlBoxEl.textContent = url;
+        if (linkEl) linkEl.href = url;
+        updateTimerUi();
+      }
+
+      function updateTimerUi() {
+        const fillEl = document.getElementById("timer-fill");
+        const textEl = document.getElementById("timer-text");
+        if (!fillEl || !textEl) return;
+
+        const pct = Math.max(0, Math.min(100, (remainingSec / settings.qrDurationSec) * 100));
+        fillEl.style.width = `${pct}%`;
+        fillEl.style.backgroundColor = remainingSec <= 15 ? "#dc2626" : (remainingSec <= 35 ? "#d97706" : "#2563eb");
+        textEl.textContent = `${remainingSec} сек қалды`;
+      }
+
+      function renderSchedule() {
+        const shiftData = SHIFTS[activeShift] || SHIFTS.morning;
+        const { index: currentIdx, period: currentPeriod } = getCurrentPeriodInfo(activeShift);
+        const clockStr = nowTimeStr().slice(0, 5);
+
+        const descEl = document.getElementById("shift-range-desc");
+        if (descEl) descEl.textContent = `${shiftData.label} • Ағымдағы уақыт: ${clockStr}`;
+
+        const bannerEl = document.getElementById("live-period-banner");
+        if (bannerEl) {
+          if (currentPeriod) {
+            bannerEl.innerHTML = `
+              <span>🟢 ҚАЗІР ЖҮРІП ЖАТҚАН КЕЗЕҢ: <u>${currentPeriod.title}</u></span>
+              <span>Уақыты: ${currentPeriod.start} – ${currentPeriod.end}</span>
+            `;
+          } else {
+            bannerEl.innerHTML = `
+              <span>⚪ Қазір ${shiftData.label} кестесі бойынша сабақ/үзіліс уақыты емес</span>
+              <span>Сағат: ${clockStr}</span>
+            `;
+          }
+        }
+
+        const dailyGrid = document.getElementById("daily-periods");
+        if (dailyGrid) {
+          dailyGrid.innerHTML = shiftData.periods.map((p, idx) => {
+            const isCurr = idx === currentIdx;
+            return `
+              <div class="sch-period ${isCurr ? "current" : ""}">
+                <div class="time">${p.time}</div>
+                <strong>${p.title}</strong>
+                ${isCurr ? `<span class="live-pill">ҚАЗІР</span>` : ""}
+              </div>
+            `;
+          }).join("");
+        }
+
+        const days = ["Дүйсенбі", "Сейсенбі", "Сәрсенбі", "Бейсенбі", "Жұма"];
+        const selectedDay = document.getElementById("day-select")?.value || "all";
+        const visibleDayIndices = selectedDay === "all" ? [0, 1, 2, 3, 4] : [Number(selectedDay)];
+        const groupSchedule = getScheduleForGroup(activeGroup);
+
+        const headRow = document.getElementById("schedule-head-row");
+        if (headRow) {
+          headRow.innerHTML = `<th>Уақыты</th>${visibleDayIndices.map((idx) => `<th>${days[idx]}</th>`).join("")}`;
+        }
+
+        const bodyEl = document.getElementById("schedule-body");
+        if (bodyEl) {
+          bodyEl.innerHTML = shiftData.slots.map((slot, rowIdx) => {
+            const isCurrRow = isSlotCurrentNow(slot);
+            const cells = visibleDayIndices.map((dayIdx) => {
+              const lesson = groupSchedule[rowIdx]?.[dayIdx] || ["—", ""];
+              return `<td><strong>${lesson[0]}</strong><span>${lesson[1]}</span></td>`;
+            }).join("");
+            return `
+              <tr class="${isCurrRow ? "current-slot" : ""}">
+                <td class="sch-time-cell">
+                  <span class="sch-time-pill">${slot}${isCurrRow ? " • ҚАЗІР" : ""}</span>
+                </td>
+                ${cells}
+              </tr>
+            `;
+          }).join("");
+        }
+      }
+
+      function switchSubView(viewName) {
+        activeSubView = viewName;
+        ["attendance", "qr", "settings", "schedule"].forEach((name) => {
+          document.getElementById(`nav-${name}`)?.classList.toggle("active", name === viewName);
+          document.getElementById(`view-${name}`)?.classList.toggle("active", name === viewName);
+        });
+        if (viewName === "qr") renderQrCode(false);
+        if (viewName === "schedule") renderSchedule();
+      }
+
+      function bindDashboardEvents() {
+        document.getElementById("logout-btn")?.addEventListener("click", () => {
+          setTeacherAuthed(false);
+          renderLoginScreen();
+        });
+
+        document.getElementById("nav-attendance")?.addEventListener("click", () => switchSubView("attendance"));
+        document.getElementById("nav-qr")?.addEventListener("click", () => switchSubView("qr"));
+        document.getElementById("nav-settings")?.addEventListener("click", () => switchSubView("settings"));
+        document.getElementById("nav-schedule")?.addEventListener("click", () => switchSubView("schedule"));
+
+        document.querySelectorAll(".group-btn").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            await selectGroup(btn.getAttribute("data-group"));
+          });
+        });
+
+        document.getElementById("schedule-group-select")?.addEventListener("change", async (e) => {
+          await selectGroup(e.target.value);
+        });
+
+        document.getElementById("add-student-form")?.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const errEl = document.getElementById("form-error");
+          errEl.textContent = "";
+          try {
+            const nameVal = document.getElementById("new-st-name").value;
+            const idVal = document.getElementById("new-st-id").value;
+            await addOrUpdateStudentInGroup(activeGroup, nameVal, idVal);
+            e.target.reset();
+            renderAttendance();
+          } catch (err) {
+            errEl.textContent = err.message;
+          }
+        });
+
+        document.getElementById("settings-form")?.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const msgEl = document.getElementById("settings-msg");
+          const durVal = Number(document.getElementById("set-qr-duration").value);
+          const lateVal = Number(document.getElementById("set-late-min").value);
+
+          if (!Number.isFinite(durVal) || durVal < 15 || durVal > 3600) {
+            msgEl.className = "error-note";
+            msgEl.textContent = "QR жаңару уақыты 15 пен 3600 секунд аралығында болуы керек.";
+            return;
+          }
+          if (!Number.isFinite(lateVal) || lateVal < 1 || lateVal > 180) {
+            msgEl.className = "error-note";
+            msgEl.textContent = "Кешігу шегі 1 мен 180 минут аралығында болуы керек.";
+            return;
+          }
+
+          settings = {
+            qrDurationSec: Math.round(durVal),
+            lateThresholdMin: Math.round(lateVal)
+          };
+          saveSettings(settings);
+          remainingSec = settings.qrDurationSec;
+          currentExpiresAt = Date.now() + settings.qrDurationSec * 1000;
+          syncActiveTokenToFirebase(activeGroup, currentToken || generateToken(), currentExpiresAt);
+          renderStats(getGroupRosterList(activeGroup));
+          updateTimerUi();
+
+          msgEl.className = "ok-note";
+          msgEl.textContent = `Параметрлер сақталды (QR: ${settings.qrDurationSec} сек, кешігу шегі: ${settings.lateThresholdMin} мин).`;
+        });
+
+        document.querySelectorAll("#filter-pills .pill").forEach((pill) => {
+          pill.addEventListener("click", () => {
+            activeFilter = pill.getAttribute("data-filter") || "all";
+            document.querySelectorAll("#filter-pills .pill").forEach((p) => p.classList.remove("active"));
+            pill.classList.add("active");
+            renderAttendance();
+          });
+        });
+
+        document.getElementById("refresh-btn")?.addEventListener("click", async () => {
+          const remote = await fetchGroupFromFirebase(activeGroup).catch(() => null);
+          if (remote) saveGroupRosterList(activeGroup, remote);
+          renderAttendance();
+        });
+
+        document.getElementById("reset-btn")?.addEventListener("click", async () => {
+          await resetGroupStatuses(activeGroup);
+          renderAttendance();
+        });
+
+        document.getElementById("regen-qr-btn")?.addEventListener("click", () => {
+          renderQrCode(true);
+        });
+
+        document.querySelectorAll(".shift-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const nextShift = btn.getAttribute("data-shift");
+            if (!SHIFTS[nextShift]) return;
+            activeShift = nextShift;
+            saveActiveShift(activeShift);
+            renderSchedule();
+          });
+        });
+
+        document.getElementById("day-select")?.addEventListener("change", () => {
+          renderSchedule();
+        });
+      }
+
+      renderShell();
+
+      setInterval(async () => {
+        if (!isTeacherAuthed()) return;
+
+        remainingSec -= 1;
+        if (remainingSec <= 0) {
+          renderQrCode(true);
+        } else {
+          updateTimerUi();
+        }
+
+        if (activeSubView === "schedule") {
+          renderSchedule();
+        }
+
+        if (activeSubView === "attendance" && hasFirebase) {
+          const remote = await fetchGroupFromFirebase(activeGroup).catch(() => null);
+          if (remote) {
+            saveGroupRosterList(activeGroup, remote);
+            renderAttendance();
+          }
+        }
+      }, 1000);
+    }
+  </script>
+</body>
+</html>
