@@ -195,6 +195,7 @@
 
     .student-name { font-weight: 600; }
     .student-id { font-size: 12px; color: var(--muted); }
+    .late-detail { display: inline-block; font-size: 12px; color: var(--muted); font-weight: 600; white-space: nowrap; }
 
     .badge {
       display: inline-flex; align-items: center; gap: 6px;
@@ -551,6 +552,26 @@
       return d.getHours() * 60 + d.getMinutes();
     }
 
+    // Қатысу күйі сабақтың басталу уақытымен автоматты есептеледі.
+    // lateThresholdMin — кешікпеуге берілетін жеңілдік уақыты (минут).
+    function getAutomaticAttendance(timeValue, shiftKey = "morning", graceMinutes = DEFAULT_LATE_MIN) {
+      if (!timeValue || timeValue === "—") {
+        return { status: "absent", lateMinutes: 0 };
+      }
+      const shift = SHIFTS[shiftKey] || SHIFTS.morning;
+      const firstSlot = shift.slots[0] || "08:00 – 08:45";
+      const startTime = firstSlot.split("–")[0].trim();
+      const arrivalTime = String(timeValue).slice(0, 5);
+      const arrivalMinutes = timeToMinutes(arrivalTime);
+      const startMinutes = timeToMinutes(startTime);
+      const minutesAfterStart = Math.max(0, arrivalMinutes - startMinutes);
+      const grace = Math.max(0, Number(graceMinutes) || 0);
+      return {
+        status: minutesAfterStart > grace ? "late" : "present",
+        lateMinutes: minutesAfterStart
+      };
+    }
+
     function getCurrentPeriodInfo(shiftKey) {
       const shift = SHIFTS[shiftKey] || SHIFTS.morning;
       const nowMin = getCurrentMinutesNow();
@@ -703,13 +724,15 @@
       return `<span class="badge absent">Жоқ</span>`;
     }
 
-    function buildStudentUrl(token, groupName) {
+    function buildStudentUrl(token, groupName, shiftKey = "morning", graceMinutes = DEFAULT_LATE_MIN) {
       const url = new URL(window.location.href);
       url.search = "";
       url.hash = "";
       url.searchParams.set("page", "student");
       url.searchParams.set("token", token);
       url.searchParams.set("group", groupName);
+      url.searchParams.set("shift", shiftKey);
+      url.searchParams.set("grace", String(graceMinutes));
       return url.toString();
     }
 
@@ -826,7 +849,7 @@
       }
     }
 
-    async function addOrUpdateStudentInGroup(groupName, rawName, rawId) {
+    async function addOrUpdateStudentInGroup(groupName, rawName, rawId, shiftKey = "morning", graceMinutes = DEFAULT_LATE_MIN) {
       const cleanName = normalizeName(rawName);
       const cleanId = normalizeId(rawId);
       if (!cleanName || !cleanId) {
@@ -837,10 +860,12 @@
       const tStr = nowTimeStr();
       const idx = list.findIndex((item) => normalizeId(item.id) === cleanId);
 
+      const attendance = getAutomaticAttendance(tStr, shiftKey, graceMinutes);
       const studentRecord = {
         name: cleanName,
         id: cleanId,
-        status: "present",
+        status: attendance.status,
+        lateMinutes: attendance.lateMinutes,
         time: tStr,
         method: "Қолмен"
       };
@@ -890,6 +915,10 @@
     if (isStudentPage) {
       const scannedToken = params.get("token") || "QR-001";
       const targetGroup = GROUPS.includes(params.get("group")) ? params.get("group") : loadActiveGroup();
+      const targetShift = params.get("shift") === "afternoon" ? "afternoon" : "morning";
+      const requestedGrace = Number(params.get("grace"));
+      const targetGrace = Number.isFinite(requestedGrace) && requestedGrace >= 0 && requestedGrace <= 180
+        ? requestedGrace : DEFAULT_LATE_MIN;
 
       document.getElementById("app").innerHTML = `
         <div class="student-page">
@@ -989,12 +1018,17 @@
           }
 
           const tStr = nowTimeStr();
+          const attendance = getAutomaticAttendance(tStr, targetShift, targetGrace);
+          const attendanceLabel = attendance.status === "late"
+            ? `Кешікті (${attendance.lateMinutes} минут)`
+            : "Қатысты (уақытында)";
 
           if (existing) {
             list[existingIdx] = {
               ...existing,
               name: fullName || existing.name,
-              status: "present",
+              status: attendance.status,
+              lateMinutes: attendance.lateMinutes,
               time: tStr,
               method: "QR"
             };
@@ -1002,7 +1036,8 @@
             list.push({
               name: fullName,
               id: studentId,
-              status: "present",
+              status: attendance.status,
+              lateMinutes: attendance.lateMinutes,
               time: tStr,
               method: "QR"
             });
@@ -1012,7 +1047,7 @@
           await syncGroupToFirebase(targetGroup, list);
 
           banner.className = "status-banner ok";
-          banner.textContent = `Тіркелу сәтті өтті! ${fullName} (${studentId}) — Қатысты (${tStr}).`;
+          banner.textContent = `Тіркелу сәтті өтті! ${fullName} (${studentId}) — ${attendanceLabel}. Тіркелген уақыты: ${tStr}.`;
           submitBtn.textContent = "Тіркелді ✓";
         } catch (err) {
           banner.className = "status-banner err";
@@ -1176,7 +1211,6 @@
                     </div>
                     <div class="table-actions">
                       <button type="button" class="btn-sm primary" id="refresh-btn">Жаңарту</button>
-                      <button type="button" class="btn-sm danger" id="reset-btn">Күйді тазарту</button>
                     </div>
                   </div>
 
@@ -1188,7 +1222,7 @@
                           <th>Күйі</th>
                           <th>Уақыты</th>
                           <th>Тәсіл</th>
-                          <th>Өзгерту</th>
+                          <th>Кешігу уақыты</th>
                         </tr>
                       </thead>
                       <tbody id="attendance-tbody"></tbody>
@@ -1218,14 +1252,14 @@
               <div id="view-settings" class="sub-view ${activeSubView === "settings" ? "active" : ""}">
                 <div class="card">
                   <div class="card-title">QR және тіркелу параметрлері (${activeGroup})</div>
-                  <div class="card-desc">QR кодының жаңару аралығы мен кешігу уақытының шегін баптаңыз.</div>
+                  <div class="card-desc">QR кодының жаңару аралығы мен сабақ басталғаннан кейінгі рұқсат етілетін уақытты баптаңыз. Осы уақыттан асса, жүйе «Кешікті» деп автоматты белгілейді.</div>
                   <form id="settings-form" class="settings-grid">
                     <div>
                       <label for="set-qr-duration">QR жаңару уақыты (сек, 15–3600)</label>
                       <input id="set-qr-duration" type="number" min="15" max="3600" value="${settings.qrDurationSec}" required />
                     </div>
                     <div>
-                      <label for="set-late-min">Кешігу шегі (минут, 1–180)</label>
+                      <label for="set-late-min">Кешікпеуге берілетін уақыт (минут, 1–180)</label>
                       <input id="set-late-min" type="number" min="1" max="180" value="${settings.lateThresholdMin}" required />
                     </div>
                     <div>
@@ -1331,7 +1365,18 @@
       }
 
       function renderAttendance() {
-        const list = getGroupRosterList(activeGroup);
+        let list = getGroupRosterList(activeGroup);
+        let changed = false;
+        list = list.map((st) => {
+          const attendance = getAutomaticAttendance(st.time, activeShift, settings.lateThresholdMin);
+          const next = { ...st, status: attendance.status, lateMinutes: attendance.lateMinutes };
+          if (st.status !== next.status || Number(st.lateMinutes || 0) !== attendance.lateMinutes) changed = true;
+          return next;
+        });
+        if (changed) {
+          saveGroupRosterList(activeGroup, list);
+          syncGroupToFirebase(activeGroup, list).catch(() => {});
+        }
         renderStats(list);
 
         const syncEl = document.getElementById("sync-status");
@@ -1346,7 +1391,7 @@
 
         const filtered = activeFilter === "all"
           ? list
-          : list.filter((s) => s.status === activeFilter);
+          : list.filter((st) => st.status === activeFilter);
 
         const tbody = document.getElementById("attendance-tbody");
         if (!filtered.length) {
@@ -1354,37 +1399,33 @@
           return;
         }
 
-        tbody.innerHTML = filtered.map((st) => `
-          <tr>
-            <td>
-              <div class="student-info">
-                <div class="avatar">${getInitials(st.name)}</div>
-                <div>
-                  <div class="student-name">${st.name}</div>
-                  <div class="student-id">${st.id}</div>
+        tbody.innerHTML = filtered.map((st) => {
+          const lateInfo = st.status === "late"
+            ? `<span class="late-detail">${st.lateMinutes || 0} минут кешікті</span>`
+            : st.status === "present"
+              ? `<span class="late-detail">Уақытында</span>`
+              : `<span class="late-detail">Тіркелмеген</span>`;
+          const badgeText = st.status === "late"
+            ? `<span class="badge late">Кешікті</span>`
+            : statusBadge(st.status);
+          return `
+            <tr>
+              <td>
+                <div class="student-info">
+                  <div class="avatar">${getInitials(st.name)}</div>
+                  <div>
+                    <div class="student-name">${st.name}</div>
+                    <div class="student-id">${st.id}</div>
+                  </div>
                 </div>
-              </div>
-            </td>
-            <td>${statusBadge(st.status)}</td>
-            <td>${st.time || "—"}</td>
-            <td>${st.method || "Тізім"}</td>
-            <td>
-              <select class="status-select" data-id="${st.id}">
-                <option value="present" ${st.status === "present" ? "selected" : ""}>Қатысты</option>
-                <option value="late" ${st.status === "late" ? "selected" : ""}>Кешікті</option>
-                <option value="absent" ${st.status === "absent" ? "selected" : ""}>Жоқ</option>
-              </select>
-            </td>
-          </tr>
-        `).join("");
-
-        tbody.querySelectorAll(".status-select").forEach((sel) => {
-          sel.addEventListener("change", async (e) => {
-            const stId = e.target.getAttribute("data-id");
-            await updateStudentStatusInGroup(activeGroup, stId, e.target.value);
-            renderAttendance();
-          });
-        });
+              </td>
+              <td>${badgeText}</td>
+              <td>${st.time || "—"}</td>
+              <td>${st.method || "Тізім"}</td>
+              <td>${lateInfo}</td>
+            </tr>
+          `;
+        }).join("");
       }
 
       function renderQrCode(resetTimer = true) {
@@ -1395,7 +1436,7 @@
           syncActiveTokenToFirebase(activeGroup, currentToken, currentExpiresAt);
         }
 
-        const url = buildStudentUrl(currentToken, activeGroup);
+        const url = buildStudentUrl(currentToken, activeGroup, activeShift, settings.lateThresholdMin);
         const qrContainer = document.getElementById("qrcode");
         if (!qrContainer) return;
 
@@ -1538,7 +1579,7 @@
           try {
             const nameVal = document.getElementById("new-st-name").value;
             const idVal = document.getElementById("new-st-id").value;
-            await addOrUpdateStudentInGroup(activeGroup, nameVal, idVal);
+            await addOrUpdateStudentInGroup(activeGroup, nameVal, idVal, activeShift, settings.lateThresholdMin);
             e.target.reset();
             renderAttendance();
           } catch (err) {
@@ -1595,11 +1636,6 @@
           } catch (err) {
             firebaseLastError = err.message || "Firebase-тен оқу қатесі";
           }
-          renderAttendance();
-        });
-
-        document.getElementById("reset-btn")?.addEventListener("click", async () => {
-          await resetGroupStatuses(activeGroup);
           renderAttendance();
         });
 
