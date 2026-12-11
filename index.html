@@ -408,7 +408,18 @@
       .sch-online { display: none; }
       .sch-period-grid { grid-template-columns: 1fr; }
     }
-  </style>
+  
+      /* Апталық SW-511b I кестесі: 5 күн × 8 оқу кезеңі */
+      #schedule { min-width: 1480px; table-layout: fixed; }
+      #schedule th:first-child, #schedule td:first-child { width: 115px; min-width:115px; }
+      #schedule th:not(:first-child), #schedule td:not(:first-child) { width: 170px; }
+      #schedule td { vertical-align: middle; text-align:center; white-space:normal; }
+      #schedule td strong { display:block; font-size:12px; line-height:1.35; margin-bottom:7px; }
+      #schedule td span { display:block; font-size:11px; line-height:1.35; }
+      #schedule .sch-time-cell { text-align:center; }
+      #schedule .empty-lesson { color:#9aa8bf; background:#f8faff; }
+      .sch-weekly .sch-table-wrap { overflow-x:auto; }
+</style>
 </head>
 <body>
   <div id="app" class="container"></div>
@@ -499,108 +510,182 @@
 
     const BASE_WEEKLY_LESSONS = [
       [
-        ["Математика", "Төлегенова А.А. • 204 каб."],
-        ["Қазақ тілі", "Баймұратова Г.Н. • 201 каб."],
-        ["Информатика", "Қасымов Д.К. • 103 каб."],
-        ["Ағылшын тілі", "Ибраева А. • 205 каб."],
-        ["Физика", "Сатыбалдиев Е. • 301 каб."]
+            "Дүйсенбі",
+            [
+                  [
+                        "Жеке графикалық интерфейс элементтерін әзірлеу",
+                        "Мұқаш А."
+                  ],
+                  [
+                        "Жеке графикалық интерфейс элементтерін әзірлеу",
+                        "Мұқаш А."
+                  ],
+                  [
+                        "Front-end web-ресурстарын әзірлеу",
+                        "Бауыржанова А."
+                  ],
+                  [
+                        "Front-end web-ресурстарын әзірлеу",
+                        "Бауыржанова А."
+                  ],
+                  [
+                        "Веб-контентті басқару жүйесін қолдану",
+                        "Мырзагали М."
+                  ],
+                  [
+                        "Веб-контентті басқару жүйесін қолдану",
+                        "Мырзагали М."
+                  ],
+                  null,
+                  null
+            ]
       ],
       [
-        ["Информатика", "Қасымов Д.К. • 103 каб."],
-        ["Математика", "Төлегенова А.А. • 204 каб."],
-        ["Қазақ тілі", "Баймұратова Г.Н. • 201 каб."],
-        ["Физика", "Сатыбалдиев Е. • 301 каб."],
-        ["Қазақстан тарихы", "Жақсылықов Б.С. • 302 каб."]
+            "Сейсенбі",
+            [
+                  [
+                        "Front-end web-ресурстарын әзірлеу",
+                        "Бауыржанова А."
+                  ],
+                  [
+                        "Front-end web-ресурстарын әзірлеу",
+                        "Бауыржанова А."
+                  ],
+                  [
+                        "Экономиканың базалық білімін және кәсіпкерлік негіздерін қолдану",
+                        "Әділбаева Т."
+                  ],
+                  [
+                        "Экономиканың базалық білімін және кәсіпкерлік негіздерін қолдану",
+                        "Әділбаева Т."
+                  ],
+                  [
+                        "Жеке графикалық интерфейс элементтерін әзірлеу (лпз)",
+                        "Мұқаш А. • Қабанбаева А."
+                  ],
+                  [
+                        "Жеке графикалық интерфейс элементтерін әзірлеу (лпз)",
+                        "Мұқаш А. • Қабанбаева А."
+                  ],
+                  [
+                        "Веб-контентті басқару жүйесін қолдану (лпз)",
+                        "Мырзагали М. • Лұқман А."
+                  ],
+                  [
+                        "Веб-контентті басқару жүйесін қолдану (лпз)",
+                        "Мырзагали М. • Лұқман А."
+                  ]
+            ]
       ],
       [
-        ["Ағылшын тілі", "Ибраева А. • 205 каб."],
-        ["Физика", "Сатыбалдиев Е. • 301 каб."],
-        ["Математика", "Төлегенова А.А. • 204 каб."],
-        ["Биология", "Ахметова Ж.М. • 303 каб."],
-        ["География", "Тұрсынова М. • 305 каб."]
+            "Сәрсенбі",
+            [
+                  [
+                        "Ақпараттық-коммуникациялық және цифрлық технологияларды қолдану",
+                        "Бухамбаева М. • Жекетай Д."
+                  ],
+                  [
+                        "Ақпараттық-коммуникациялық және цифрлық технологияларды қолдану",
+                        "Бухамбаева М. • Жекетай Д."
+                  ],
+                  [
+                        "Front-end web-ресурстарын әзірлеу (лпз)",
+                        "Бауыржанова А. • Мұқаш А."
+                  ],
+                  [
+                        "Front-end web-ресурстарын әзірлеу (лпз)",
+                        "Бауыржанова А. • Мұқаш А."
+                  ],
+                  [
+                        "Экономиканың базалық білімін және кәсіпкерлік негіздерін қолдану",
+                        "Әділбаева Т."
+                  ],
+                  [
+                        "Экономиканың базалық білімін және кәсіпкерлік негіздерін қолдану",
+                        "Әділбаева Т."
+                  ],
+                  [
+                        "Жеке графикалық интерфейс элементтерін әзірлеу (лпз)",
+                        "Мұқаш А. • Қабанбаева А."
+                  ],
+                  [
+                        "Жеке графикалық интерфейс элементтерін әзірлеу (лпз)",
+                        "Мұқаш А. • Қабанбаева А."
+                  ]
+            ]
       ],
       [
-        ["Қазақстан тарихы", "Жақсылықов Б.С. • 302 каб."],
-        ["Информатика", "Қасымов Д.К. • 103 каб."],
-        ["Ағылшын тілі", "Ибраева А. • 205 каб."],
-        ["Қазақ тілі", "Баймұратова Г.Н. • 201 каб."],
-        ["Әдебиет", "Қалиева А. • 202 каб."]
+            "Бейсенбі",
+            [
+                  [
+                        "Front-end web-ресурстарын әзірлеу (лпз)",
+                        "Бауыржанова А. • Мұқаш А."
+                  ],
+                  [
+                        "Front-end web-ресурстарын әзірлеу (лпз)",
+                        "Бауыржанова А. • Мұқаш А."
+                  ],
+                  [
+                        "Дене қасиеттерін дамыту және жетілдіру",
+                        "Жуанышбаев Т. • Бауыржанова Т."
+                  ],
+                  [
+                        "Дене қасиеттерін дамыту және жетілдіру",
+                        "Жуанышбаев Т. • Бауыржанова Т."
+                  ],
+                  [
+                        "Жеке графикалық интерфейс элементтерін әзірлеу (лпз)",
+                        "Мұқаш А. • Қабанбаева А."
+                  ],
+                  [
+                        "Жеке графикалық интерфейс элементтерін әзірлеу (лпз)",
+                        "Мұқаш А. • Қабанбаева А."
+                  ],
+                  [
+                        "Ақпараттық-коммуникациялық және цифрлық технологияларды қолдану",
+                        "Бухамбаева М. • Жекетай Д."
+                  ],
+                  [
+                        "Ақпараттық-коммуникациялық және цифрлық технологияларды қолдану",
+                        "Бухамбаева М. • Жекетай Д."
+                  ]
+            ]
       ],
       [
-        ["Биология", "Ахметова Ж.М. • 303 каб."],
-        ["География", "Тұрсынова М. • 305 каб."],
-        ["Физика", "Сатыбалдиев Е. • 301 каб."],
-        ["Математика", "Төлегенова А.А. • 204 каб."],
-        ["Дене шынықтыру", "Нұрланұлы Р. • Спорт зал"]
-      ],
-      [
-        ["Дене шынықтыру", "Нұрланұлы Р. • Спорт зал"],
-        ["Әдебиет", "Қалиева А. • 202 каб."],
-        ["Қазақстан тарихы", "Жақсылықов Б.С. • 302 каб."],
-        ["География", "Тұрсынова М. • 305 каб."],
-        ["Биология", "Ахметова Ж.М. • 303 каб."]
+            "Жұма",
+            [
+                  [
+                        "Веб-контентті басқару жүйесін қолдану (лпз)",
+                        "Мырзагали М. • Лұқман А."
+                  ],
+                  [
+                        "Веб-контентті басқару жүйесін қолдану (лпз)",
+                        "Мырзагали М. • Лұқман А."
+                  ],
+                  [
+                        "Жеке графикалық интерфейс элементтерін әзірлеу (лпз)",
+                        "Мұқаш А. • Қабанбаева А."
+                  ],
+                  [
+                        "Жеке графикалық интерфейс элементтерін әзірлеу (лпз)",
+                        "Мұқаш А. • Қабанбаева А."
+                  ],
+                  [
+                        "Дене қасиеттерін дамыту және жетілдіру",
+                        "Жуанышбаев Т. • Бауыржанова Т."
+                  ],
+                  [
+                        "Дене қасиеттерін дамыту және жетілдіру",
+                        "Жуанышбаев Т. • Бауыржанова Т."
+                  ],
+                  null,
+                  null
+            ]
       ]
-    ];
-
-    function timeToMinutes(hhmm) {
-      const [h, m] = String(hhmm || "00:00").split(":").map(Number);
-      return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
-    }
-
-    function getCurrentMinutesNow() {
-      const d = new Date();
-      return d.getHours() * 60 + d.getMinutes();
-    }
-
-    // Қатысу күйі сабақтың басталу уақытымен автоматты есептеледі.
-    // lateThresholdMin — кешікпеуге берілетін жеңілдік уақыты (минут).
-    function getAutomaticAttendance(timeValue, shiftKey = "morning", graceMinutes = DEFAULT_LATE_MIN) {
-      if (!timeValue || timeValue === "—") {
-        return { status: "absent", lateMinutes: 0 };
-      }
-      const shift = SHIFTS[shiftKey] || SHIFTS.morning;
-      const firstSlot = shift.slots[0] || "08:00 – 08:45";
-      const startTime = firstSlot.split("–")[0].trim();
-      const arrivalTime = String(timeValue).slice(0, 5);
-      const arrivalMinutes = timeToMinutes(arrivalTime);
-      const startMinutes = timeToMinutes(startTime);
-      const minutesAfterStart = Math.max(0, arrivalMinutes - startMinutes);
-      const grace = Math.max(0, Number(graceMinutes) || 0);
-      return {
-        status: minutesAfterStart > grace ? "late" : "present",
-        lateMinutes: minutesAfterStart
-      };
-    }
-
-    function getCurrentPeriodInfo(shiftKey) {
-      const shift = SHIFTS[shiftKey] || SHIFTS.morning;
-      const nowMin = getCurrentMinutesNow();
-      const idx = shift.periods.findIndex((p) => {
-        const s = timeToMinutes(p.start);
-        const e = timeToMinutes(p.end);
-        return nowMin >= s && nowMin < e;
-      });
-      return {
-        index: idx,
-        period: idx >= 0 ? shift.periods[idx] : null
-      };
-    }
-
-    function isSlotCurrentNow(slotStr) {
-      const parts = String(slotStr || "").split("–").map((s) => s.trim());
-      if (parts.length !== 2) return false;
-      const nowMin = getCurrentMinutesNow();
-      return nowMin >= timeToMinutes(parts[0]) && nowMin < timeToMinutes(parts[1]);
-    }
+];
 
     function getScheduleForGroup(groupName) {
-      const groupIdx = Math.max(0, GROUPS.indexOf(groupName));
-      return BASE_WEEKLY_LESSONS.map((row, rIdx) =>
-        row.map((cell, cIdx) => {
-          const shiftedCell = BASE_WEEKLY_LESSONS[(rIdx + groupIdx) % BASE_WEEKLY_LESSONS.length][(cIdx + groupIdx) % row.length];
-          return [shiftedCell[0], `${shiftedCell[1]} (${groupName})`];
-        })
-      );
+      return BASE_WEEKLY_LESSONS;
     }
 
     const hasFirebase = Boolean(FIREBASE_DB_URL && !FIREBASE_DB_URL.includes("YOUR-PROJECT-ID"));
@@ -1288,14 +1373,9 @@
                 <div class="sch-panel sch-weekly">
                   <div class="sch-week-head">
                     <div class="sch-week-title">
-                      <h2>Апталық кесте • ${activeGroup}</h2>
+                      <h2>Апталық сабақ кестесі • 2 курс SW-511b I</h2>
                     </div>
                     <div class="sch-actions">
-                      <label for="schedule-group-select">Топ:</label>
-                      <select id="schedule-group-select">
-                        ${GROUPS.map((g) => `<option value="${g}" ${g === activeGroup ? "selected" : ""}>${g}</option>`).join("")}
-                      </select>
-
                       <div class="shift-switch" id="shift-switch">
                         <button type="button" class="shift-btn ${activeShift === "morning" ? "active" : ""}" data-shift="morning">Таңғы</button>
                         <button type="button" class="shift-btn ${activeShift === "afternoon" ? "active" : ""}" data-shift="afternoon">Түскі</button>
@@ -1513,28 +1593,26 @@
 
         const days = ["Дүйсенбі", "Сейсенбі", "Сәрсенбі", "Бейсенбі", "Жұма"];
         const selectedDay = document.getElementById("day-select")?.value || "all";
-        const visibleDayIndices = selectedDay === "all" ? [0, 1, 2, 3, 4] : [Number(selectedDay)];
-        const groupSchedule = getScheduleForGroup(activeGroup);
+        const visibleDays = selectedDay === "all"
+          ? BASE_WEEKLY_LESSONS
+          : BASE_WEEKLY_LESSONS.filter((day) => days.indexOf(day[0]) === Number(selectedDay));
 
         const headRow = document.getElementById("schedule-head-row");
         if (headRow) {
-          headRow.innerHTML = `<th>Уақыты</th>${visibleDayIndices.map((idx) => `<th>${days[idx]}</th>`).join("")}`;
+          headRow.innerHTML = `<th>Апта</th>${["I","II","III","IV","V","VI","VII","VIII"].map((period) => `<th>${period}</th>`).join("")}`;
         }
 
         const bodyEl = document.getElementById("schedule-body");
         if (bodyEl) {
-          bodyEl.innerHTML = shiftData.slots.map((slot, rowIdx) => {
-            const isCurrRow = isSlotCurrentNow(slot);
-            const cells = visibleDayIndices.map((dayIdx) => {
-              const lesson = groupSchedule[rowIdx]?.[dayIdx] || ["—", ""];
-              return `<td><strong>${lesson[0]}</strong><span>${lesson[1]}</span></td>`;
-            }).join("");
+          bodyEl.innerHTML = visibleDays.map((day) => {
+            const dayName = day[0];
+            const lessons = day[1];
             return `
-              <tr class="${isCurrRow ? "current-slot" : ""}">
-                <td class="sch-time-cell">
-                  <span class="sch-time-pill">${slot}${isCurrRow ? " • ҚАЗІР" : ""}</span>
-                </td>
-                ${cells}
+              <tr>
+                <td class="sch-time-cell"><span class="sch-time-pill">${dayName}</span></td>
+                ${lessons.map((lesson) => lesson
+                  ? `<td><strong>${lesson[0]}</strong><span>${lesson[1]}</span></td>`
+                  : `<td class="empty-lesson">—</td>`).join("")}
               </tr>
             `;
           }).join("");
@@ -1566,10 +1644,6 @@
           btn.addEventListener("click", async () => {
             await selectGroup(btn.getAttribute("data-group"));
           });
-        });
-
-        document.getElementById("schedule-group-select")?.addEventListener("change", async (e) => {
-          await selectGroup(e.target.value);
         });
 
         document.getElementById("add-student-form")?.addEventListener("submit", async (e) => {
