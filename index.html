@@ -378,8 +378,20 @@
       background: var(--blue);
       color: #fff;
     }
+    @media (max-width: 760px) {
+      .shift-switch { display: flex; flex-wrap: wrap; }
+      .shift-btn { padding: 9px 10px; }
+    }
 
     .sch-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 13px; }
+    #schedule { min-width: 1450px; table-layout: fixed; }
+    #schedule th, #schedule td { min-width: 155px; vertical-align: middle; text-align: center; white-space: normal; }
+    #schedule th:first-child, #schedule td:first-child { min-width: 105px; width: 105px; }
+    #schedule td strong { display: block; white-space: normal; line-height: 1.25; margin-bottom: 5px; }
+    #schedule td span { display: block; white-space: normal; line-height: 1.25; }
+    #schedule .day-name { background: #edf2fb; font-weight: 800; }
+    #schedule .empty-lesson { color: #a0a9b8; background: #fafbfd; }
+
     #schedule { border-collapse: collapse; width: 100%; min-width: 850px; }
     #schedule th, #schedule td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 12px 13px; text-align: left; }
     #schedule th { background: #eaf0fc; text-align: center; font-size: 13px; color: var(--ink); }
@@ -408,18 +420,7 @@
       .sch-online { display: none; }
       .sch-period-grid { grid-template-columns: 1fr; }
     }
-  
-      /* Апталық SW-511b I кестесі: 5 күн × 8 оқу кезеңі */
-      #schedule { min-width: 1480px; table-layout: fixed; }
-      #schedule th:first-child, #schedule td:first-child { width: 115px; min-width:115px; }
-      #schedule th:not(:first-child), #schedule td:not(:first-child) { width: 170px; }
-      #schedule td { vertical-align: middle; text-align:center; white-space:normal; }
-      #schedule td strong { display:block; font-size:12px; line-height:1.35; margin-bottom:7px; }
-      #schedule td span { display:block; font-size:11px; line-height:1.35; }
-      #schedule .sch-time-cell { text-align:center; }
-      #schedule .empty-lesson { color:#9aa8bf; background:#f8faff; }
-      .sch-weekly .sch-table-wrap { overflow-x:auto; }
-</style>
+  </style>
 </head>
 <body>
   <div id="app" class="container"></div>
@@ -508,183 +509,111 @@
       }
     };
 
+    // 2 курс SW-511b | дот тобының апталық сабақ кестесі.
+    // Әр жол — апта күні, әр ұяшық — I–VIII жұп.
     const BASE_WEEKLY_LESSONS = [
       [
-            "Дүйсенбі",
-            [
-                  [
-                        "Жеке графикалық интерфейс элементтерін әзірлеу",
-                        "Мұқаш А."
-                  ],
-                  [
-                        "Жеке графикалық интерфейс элементтерін әзірлеу",
-                        "Мұқаш А."
-                  ],
-                  [
-                        "Front-end web-ресурстарын әзірлеу",
-                        "Бауыржанова А."
-                  ],
-                  [
-                        "Front-end web-ресурстарын әзірлеу",
-                        "Бауыржанова А."
-                  ],
-                  [
-                        "Веб-контентті басқару жүйесін қолдану",
-                        "Мырзагали М."
-                  ],
-                  [
-                        "Веб-контентті басқару жүйесін қолдану",
-                        "Мырзагали М."
-                  ],
-                  null,
-                  null
-            ]
+        ["Жеке графикалық интерфейс элементтерін әзірлеу", "Мұқаш А."],
+        ["Жеке графикалық интерфейс элементтерін әзірлеу", "Мұқаш А."],
+        ["Front-end web-ресурстарын әзірлеу", "Бауыржанова А."],
+        ["Front-end web-ресурстарын әзірлеу", "Бауыржанова А."],
+        ["Веб-контентті басқару жүйесін қолдану", "Мырзагали М."],
+        ["Веб-контентті басқару жүйесін қолдану", "Мырзагали М."],
+        ["—", ""], ["—", ""]
       ],
       [
-            "Сейсенбі",
-            [
-                  [
-                        "Front-end web-ресурстарын әзірлеу",
-                        "Бауыржанова А."
-                  ],
-                  [
-                        "Front-end web-ресурстарын әзірлеу",
-                        "Бауыржанова А."
-                  ],
-                  [
-                        "Экономиканың базалық білімін және кәсіпкерлік негіздерін қолдану",
-                        "Әділбаева Т."
-                  ],
-                  [
-                        "Экономиканың базалық білімін және кәсіпкерлік негіздерін қолдану",
-                        "Әділбаева Т."
-                  ],
-                  [
-                        "Жеке графикалық интерфейс элементтерін әзірлеу (лпз)",
-                        "Мұқаш А. • Қабанбаева А."
-                  ],
-                  [
-                        "Жеке графикалық интерфейс элементтерін әзірлеу (лпз)",
-                        "Мұқаш А. • Қабанбаева А."
-                  ],
-                  [
-                        "Веб-контентті басқару жүйесін қолдану (лпз)",
-                        "Мырзагали М. • Лұқман А."
-                  ],
-                  [
-                        "Веб-контентті басқару жүйесін қолдану (лпз)",
-                        "Мырзагали М. • Лұқман А."
-                  ]
-            ]
+        ["Front-end web-ресурстарын әзірлеу", "Бауыржанова А."],
+        ["Front-end web-ресурстарын әзірлеу", "Бауыржанова А."],
+        ["Экономиканың базалық білімі және кәсіпкерлік негіздерін қолдану", "Әділбаева Т."],
+        ["Экономиканың базалық білімі және кәсіпкерлік негіздерін қолдану", "Әділбаева Т."],
+        ["Жеке графикалық интерфейс элементтерін әзірлеу (лпз)", "Мұқаш А. • Қабанбаева А."],
+        ["Жеке графикалық интерфейс элементтерін әзірлеу (лпз)", "Мұқаш А. • Қабанбаева А."],
+        ["Веб-контентті басқару жүйесін қолдану (лпз)", "Мырзагали М. • Лұқман А."],
+        ["Веб-контентті басқару жүйесін қолдану (лпз)", "Мырзагали М. • Лұқман А."]
       ],
       [
-            "Сәрсенбі",
-            [
-                  [
-                        "Ақпараттық-коммуникациялық және цифрлық технологияларды қолдану",
-                        "Бухамбаева М. • Жекетай Д."
-                  ],
-                  [
-                        "Ақпараттық-коммуникациялық және цифрлық технологияларды қолдану",
-                        "Бухамбаева М. • Жекетай Д."
-                  ],
-                  [
-                        "Front-end web-ресурстарын әзірлеу (лпз)",
-                        "Бауыржанова А. • Мұқаш А."
-                  ],
-                  [
-                        "Front-end web-ресурстарын әзірлеу (лпз)",
-                        "Бауыржанова А. • Мұқаш А."
-                  ],
-                  [
-                        "Экономиканың базалық білімін және кәсіпкерлік негіздерін қолдану",
-                        "Әділбаева Т."
-                  ],
-                  [
-                        "Экономиканың базалық білімін және кәсіпкерлік негіздерін қолдану",
-                        "Әділбаева Т."
-                  ],
-                  [
-                        "Жеке графикалық интерфейс элементтерін әзірлеу (лпз)",
-                        "Мұқаш А. • Қабанбаева А."
-                  ],
-                  [
-                        "Жеке графикалық интерфейс элементтерін әзірлеу (лпз)",
-                        "Мұқаш А. • Қабанбаева А."
-                  ]
-            ]
+        ["Ақпараттық-коммуникациялық және цифрлық технологияларды қолдану", "Бухамбаева М. • Жекетай Д."],
+        ["Ақпараттық-коммуникациялық және цифрлық технологияларды қолдану", "Бухамбаева М. • Жекетай Д."],
+        ["Front-end web-ресурстарын әзірлеу (лпз)", "Мұқаш А. • Бауыржанова А."],
+        ["Front-end web-ресурстарын әзірлеу (лпз)", "Мұқаш А. • Бауыржанова А."],
+        ["Экономиканың базалық білімі және кәсіпкерлік негіздерін қолдану", "Әділбаева Т."],
+        ["Экономиканың базалық білімі және кәсіпкерлік негіздерін қолдану", "Әділбаева Т."],
+        ["Жеке графикалық интерфейс элементтерін әзірлеу (лпз)", "Мұқаш А. • Қабанбаева А."],
+        ["Жеке графикалық интерфейс элементтерін әзірлеу (лпз)", "Мұқаш А. • Қабанбаева А."]
       ],
       [
-            "Бейсенбі",
-            [
-                  [
-                        "Front-end web-ресурстарын әзірлеу (лпз)",
-                        "Бауыржанова А. • Мұқаш А."
-                  ],
-                  [
-                        "Front-end web-ресурстарын әзірлеу (лпз)",
-                        "Бауыржанова А. • Мұқаш А."
-                  ],
-                  [
-                        "Дене қасиеттерін дамыту және жетілдіру",
-                        "Жуанышбаев Т. • Бауыржанова Т."
-                  ],
-                  [
-                        "Дене қасиеттерін дамыту және жетілдіру",
-                        "Жуанышбаев Т. • Бауыржанова Т."
-                  ],
-                  [
-                        "Жеке графикалық интерфейс элементтерін әзірлеу (лпз)",
-                        "Мұқаш А. • Қабанбаева А."
-                  ],
-                  [
-                        "Жеке графикалық интерфейс элементтерін әзірлеу (лпз)",
-                        "Мұқаш А. • Қабанбаева А."
-                  ],
-                  [
-                        "Ақпараттық-коммуникациялық және цифрлық технологияларды қолдану",
-                        "Бухамбаева М. • Жекетай Д."
-                  ],
-                  [
-                        "Ақпараттық-коммуникациялық және цифрлық технологияларды қолдану",
-                        "Бухамбаева М. • Жекетай Д."
-                  ]
-            ]
+        ["Front-end web-ресурстарын әзірлеу (лпз)", "Бауыржанова А. • Мұқаш А."],
+        ["Front-end web-ресурстарын әзірлеу (лпз)", "Бауыржанова А. • Мұқаш А."],
+        ["Дене қасиеттерін дамыту және жетілдіру", "Жуанышбаев Т. • Бауыржанова Т."],
+        ["Дене қасиеттерін дамыту және жетілдіру", "Жуанышбаев Т. • Бауыржанова Т."],
+        ["Жеке графикалық интерфейс элементтерін әзірлеу (лпз)", "Мұқаш А. • Қабанбаева А."],
+        ["Жеке графикалық интерфейс элементтерін әзірлеу (лпз)", "Мұқаш А. • Қабанбаева А."],
+        ["Ақпараттық-коммуникациялық және цифрлық технологияларды қолдану", "Бухамбаева М. • Жекетай Д."],
+        ["Ақпараттық-коммуникациялық және цифрлық технологияларды қолдану", "Бухамбаева М. • Жекетай Д."]
       ],
       [
-            "Жұма",
-            [
-                  [
-                        "Веб-контентті басқару жүйесін қолдану (лпз)",
-                        "Мырзагали М. • Лұқман А."
-                  ],
-                  [
-                        "Веб-контентті басқару жүйесін қолдану (лпз)",
-                        "Мырзагали М. • Лұқман А."
-                  ],
-                  [
-                        "Жеке графикалық интерфейс элементтерін әзірлеу (лпз)",
-                        "Мұқаш А. • Қабанбаева А."
-                  ],
-                  [
-                        "Жеке графикалық интерфейс элементтерін әзірлеу (лпз)",
-                        "Мұқаш А. • Қабанбаева А."
-                  ],
-                  [
-                        "Дене қасиеттерін дамыту және жетілдіру",
-                        "Жуанышбаев Т. • Бауыржанова Т."
-                  ],
-                  [
-                        "Дене қасиеттерін дамыту және жетілдіру",
-                        "Жуанышбаев Т. • Бауыржанова Т."
-                  ],
-                  null,
-                  null
-            ]
+        ["Веб-контентті басқару жүйесін қолдану (лпз)", "Мырзагали М. • Лұқман А."],
+        ["Веб-контентті басқару жүйесін қолдану (лпз)", "Мырзагали М. • Лұқман А."],
+        ["Жеке графикалық интерфейс элементтерін әзірлеу (лпз)", "Мұқаш А. • Қабанбаева А."],
+        ["Жеке графикалық интерфейс элементтерін әзірлеу (лпз)", "Мұқаш А. • Қабанбаева А."],
+        ["Дене қасиеттерін дамыту және жетілдіру", "Жуанышбаев Т. • Бауыржанова Т."],
+        ["Дене қасиеттерін дамыту және жетілдіру", "Жуанышбаев Т. • Бауыржанова Т."],
+        ["—", ""], ["—", ""]
       ]
-];
+    ];
 
-    function getScheduleForGroup(groupName) {
+    function timeToMinutes(hhmm) {
+      const [h, m] = String(hhmm || "00:00").split(":").map(Number);
+      return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+    }
+
+    function getCurrentMinutesNow() {
+      const d = new Date();
+      return d.getHours() * 60 + d.getMinutes();
+    }
+
+    // Қатысу күйі сабақтың басталу уақытымен автоматты есептеледі.
+    // lateThresholdMin — кешікпеуге берілетін жеңілдік уақыты (минут).
+    function getAutomaticAttendance(timeValue, shiftKey = "morning", graceMinutes = DEFAULT_LATE_MIN) {
+      if (!timeValue || timeValue === "—") {
+        return { status: "absent", lateMinutes: 0 };
+      }
+      const shift = SHIFTS[shiftKey] || SHIFTS.morning;
+      const firstSlot = shift.slots[0] || "08:00 – 08:45";
+      const startTime = firstSlot.split("–")[0].trim();
+      const arrivalTime = String(timeValue).slice(0, 5);
+      const arrivalMinutes = timeToMinutes(arrivalTime);
+      const startMinutes = timeToMinutes(startTime);
+      const minutesAfterStart = Math.max(0, arrivalMinutes - startMinutes);
+      const grace = Math.max(0, Number(graceMinutes) || 0);
+      return {
+        status: minutesAfterStart > grace ? "late" : "present",
+        lateMinutes: minutesAfterStart
+      };
+    }
+
+    function getCurrentPeriodInfo(shiftKey) {
+      const shift = SHIFTS[shiftKey] || SHIFTS.morning;
+      const nowMin = getCurrentMinutesNow();
+      const idx = shift.periods.findIndex((p) => {
+        const s = timeToMinutes(p.start);
+        const e = timeToMinutes(p.end);
+        return nowMin >= s && nowMin < e;
+      });
+      return {
+        index: idx,
+        period: idx >= 0 ? shift.periods[idx] : null
+      };
+    }
+
+    function isSlotCurrentNow(slotStr) {
+      const parts = String(slotStr || "").split("–").map((s) => s.trim());
+      if (parts.length !== 2) return false;
+      const nowMin = getCurrentMinutesNow();
+      return nowMin >= timeToMinutes(parts[0]) && nowMin < timeToMinutes(parts[1]);
+    }
+
+    function getScheduleForGroup(_groupName) {
       return BASE_WEEKLY_LESSONS;
     }
 
@@ -1295,7 +1224,7 @@
                       <button type="button" class="pill ${activeFilter === "absent" ? "active" : ""}" data-filter="absent">Жоқ</button>
                     </div>
                     <div class="table-actions">
-                      <button type="button" class="btn-sm primary" id="refresh-btn">Жаңарту</button>
+                      <button type="button" class="btn-sm primary" id="refresh-btn">ЖАҢАРТУ</button>
                     </div>
                   </div>
 
@@ -1373,15 +1302,18 @@
                 <div class="sch-panel sch-weekly">
                   <div class="sch-week-head">
                     <div class="sch-week-title">
-                      <h2>Апталық сабақ кестесі • 2 курс SW-511b I</h2>
+                      <h2>Апталық сабақ кестесі • 2 курс SW-511b | дот</h2>
                     </div>
                     <div class="sch-actions">
-                      <div class="shift-switch" id="shift-switch">
-                        <button type="button" class="shift-btn ${activeShift === "morning" ? "active" : ""}" data-shift="morning">Таңғы</button>
-                        <button type="button" class="shift-btn ${activeShift === "afternoon" ? "active" : ""}" data-shift="afternoon">Түскі</button>
+                      <label for="schedule-group-select">Топ:</label>
+                      <select id="schedule-group-select">
+                        ${GROUPS.map((g) => `<option value="${g}" ${g === activeGroup ? "selected" : ""}>${g}</option>`).join("")}
+                      </select>
+                      <div class="shift-switch" id="shift-switch" aria-label="Оқу ауысымын таңдау">
+                        <button type="button" class="shift-btn ${activeShift === "morning" ? "active" : ""}" data-shift="morning">Таңғы смена</button>
+                        <button type="button" class="shift-btn ${activeShift === "afternoon" ? "active" : ""}" data-shift="afternoon">Түскі смена</button>
                       </div>
-
-                      <label for="day-select">Күн:</label>
+<label for="day-select">Күн:</label>
                       <select id="day-select">
                         <option value="all">Барлық күн</option>
                         <option value="0">Дүйсенбі</option>
@@ -1593,9 +1525,8 @@
 
         const days = ["Дүйсенбі", "Сейсенбі", "Сәрсенбі", "Бейсенбі", "Жұма"];
         const selectedDay = document.getElementById("day-select")?.value || "all";
-        const visibleDays = selectedDay === "all"
-          ? BASE_WEEKLY_LESSONS
-          : BASE_WEEKLY_LESSONS.filter((day) => days.indexOf(day[0]) === Number(selectedDay));
+        const visibleDayIndices = selectedDay === "all" ? [0, 1, 2, 3, 4] : [Number(selectedDay)];
+        const groupSchedule = getScheduleForGroup(activeGroup);
 
         const headRow = document.getElementById("schedule-head-row");
         if (headRow) {
@@ -1604,17 +1535,14 @@
 
         const bodyEl = document.getElementById("schedule-body");
         if (bodyEl) {
-          bodyEl.innerHTML = visibleDays.map((day) => {
-            const dayName = day[0];
-            const lessons = day[1];
-            return `
-              <tr>
-                <td class="sch-time-cell"><span class="sch-time-pill">${dayName}</span></td>
-                ${lessons.map((lesson) => lesson
-                  ? `<td><strong>${lesson[0]}</strong><span>${lesson[1]}</span></td>`
-                  : `<td class="empty-lesson">—</td>`).join("")}
-              </tr>
-            `;
+          bodyEl.innerHTML = visibleDayIndices.map((dayIdx) => {
+            const lessons = groupSchedule[dayIdx] || [];
+            const cells = Array.from({ length: 8 }, (_, periodIdx) => {
+              const lesson = lessons[periodIdx] || ["—", ""];
+              const empty = lesson[0] === "—";
+              return `<td class="${empty ? "empty-lesson" : ""}">${empty ? "—" : `<strong>${lesson[0]}</strong><span>${lesson[1]}</span>`}</td>`;
+            }).join("");
+            return `<tr><th class="day-name">${days[dayIdx]}</th>${cells}</tr>`;
           }).join("");
         }
       }
@@ -1644,6 +1572,10 @@
           btn.addEventListener("click", async () => {
             await selectGroup(btn.getAttribute("data-group"));
           });
+        });
+
+        document.getElementById("schedule-group-select")?.addEventListener("change", async (e) => {
+          await selectGroup(e.target.value);
         });
 
         document.getElementById("add-student-form")?.addEventListener("submit", async (e) => {
@@ -1703,14 +1635,51 @@
         });
 
         document.getElementById("refresh-btn")?.addEventListener("click", async () => {
-          try {
-            const remote = await fetchGroupFromFirebase(activeGroup);
-            if (remote) saveGroupRosterList(activeGroup, remote);
-            firebaseLastError = "";
-          } catch (err) {
-            firebaseLastError = err.message || "Firebase-тен оқу қатесі";
+          const confirmed = window.confirm(
+            `"${activeGroup}" тобындағы барлық оқушының бүгінгі қатысу белгісін жаңартып, барлығын «Жоқ» күйіне ауыстырайын ба?\\n\\n` +
+            "Оқушылардың аты-жөні мен ID-і сақталады. Тек бүгінгі қатысу уақыты мен мәртебесі тазарады."
+          );
+          if (!confirmed) return;
+
+          const button = document.getElementById("refresh-btn");
+          if (button) {
+            button.disabled = true;
+            button.textContent = "ЖАҢАРТУ...";
           }
-          renderAttendance();
+
+          try {
+            const list = getGroupRosterList(activeGroup).map((student) => ({
+              ...student,
+              status: "absent",
+              lateMinutes: 0,
+              time: "—",
+              method: "Тізім"
+            }));
+
+            saveGroupRosterList(activeGroup, list);
+            if (hasFirebase) {
+              await syncGroupToFirebase(activeGroup, list);
+              const remote = await fetchGroupFromFirebase(activeGroup);
+              if (remote) saveGroupRosterList(activeGroup, remote);
+            }
+
+            activeFilter = "all";
+            document.querySelectorAll("#filter-pills .pill").forEach((pill) => {
+              pill.classList.toggle("active", pill.getAttribute("data-filter") === "all");
+            });
+            firebaseLastError = "";
+            renderAttendance();
+            window.alert(`Дайын! "${activeGroup}" тобындағы ${list.length} оқушының қатысуы жаңартылды. Барлығы «Жоқ» күйінде.`);
+          } catch (err) {
+            firebaseLastError = err.message || "Деректерді сақтау қатесі";
+            renderAttendance();
+            window.alert(`Жаңарту орындалмады: ${firebaseLastError}`);
+          } finally {
+            if (button) {
+              button.disabled = false;
+              button.textContent = "ЖАҢАРТУ";
+            }
+          }
         });
 
         document.getElementById("regen-qr-btn")?.addEventListener("click", () => {
@@ -1723,6 +1692,19 @@
             if (!SHIFTS[nextShift]) return;
             activeShift = nextShift;
             saveActiveShift(activeShift);
+            renderSchedule();
+          });
+        });
+
+        document.querySelectorAll(".shift-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const nextShift = btn.getAttribute("data-shift");
+            if (!SHIFTS[nextShift]) return;
+            activeShift = nextShift;
+            saveActiveShift(activeShift);
+            document.querySelectorAll(".shift-btn").forEach((item) => {
+              item.classList.toggle("active", item.getAttribute("data-shift") === activeShift);
+            });
             renderSchedule();
           });
         });
