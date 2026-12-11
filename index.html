@@ -733,8 +733,47 @@
       localStorage.setItem(getLocalKey(groupName), JSON.stringify(list));
     }
 
+    // Firebase-тен массив те, {studentId: studentData} объекті де келуі мүмкін.
+    // Екі пішімді де бірдей тізімге айналдырамыз.
+    function normalizeRosterData(data) {
+      if (!data) return null;
+
+      const source = data.students ?? data.roster ?? data;
+
+      if (Array.isArray(source)) {
+        return source
+          .filter((item) => item && typeof item === "object")
+          .map((item) => ({
+            name: normalizeName(item.name || item.fullName || item.studentName || ""),
+            id: normalizeId(item.id || item.studentId || item.uid || ""),
+            status: ["present", "late", "absent"].includes(item.status) ? item.status : "absent",
+            time: item.time || item.registeredAt || "—",
+            method: item.method || "Тізім"
+          }))
+          .filter((item) => item.name && item.id);
+      }
+
+      if (typeof source === "object") {
+        return Object.entries(source)
+          .filter(([, item]) => item && typeof item === "object")
+          .map(([key, item]) => ({
+            name: normalizeName(item.name || item.fullName || item.studentName || ""),
+            id: normalizeId(item.id || item.studentId || key),
+            status: ["present", "late", "absent"].includes(item.status) ? item.status : "absent",
+            time: item.time || item.registeredAt || "—",
+            method: item.method || "Тізім"
+          }))
+          .filter((item) => item.name && item.id);
+      }
+
+      return null;
+    }
+
     async function syncGroupToFirebase(groupName, list) {
-      if (!hasFirebase) return;
+      if (!hasFirebase) {
+        firebaseLastError = "Firebase бапталмаған.";
+        throw new Error(firebaseLastError);
+      }
       try {
         const sid = getSessionId(groupName);
         await firebaseRequest(`sessions/${sid}/students`, {
@@ -742,8 +781,10 @@
           body: JSON.stringify(list)
         });
         firebaseLastError = "";
+        return true;
       } catch (err) {
         firebaseLastError = err.message || "Firebase сақтау қатесі";
+        throw new Error(firebaseLastError);
       }
     }
 
@@ -751,7 +792,7 @@
       if (!hasFirebase) return null;
       const sid = getSessionId(groupName);
       const data = await firebaseRequest(`sessions/${sid}/students`);
-      return Array.isArray(data) ? data : null;
+      return normalizeRosterData(data);
     }
 
     async function syncActiveTokenToFirebase(groupName, token, expiresAt) {
@@ -879,9 +920,15 @@
         </div>
       `;
 
-      fetchGroupFromFirebase(targetGroup).then((remoteList) => {
-        if (remoteList) saveGroupRosterList(targetGroup, remoteList);
-      }).catch(() => {});
+      const rosterReady = fetchGroupFromFirebase(targetGroup)
+        .then((remoteList) => {
+          if (remoteList) saveGroupRosterList(targetGroup, remoteList);
+          return remoteList;
+        })
+        .catch((err) => {
+          console.error("Оқушылар тізімін Firebase-тен оқу қатесі:", err);
+          return null;
+        });
 
       const idInput = document.getElementById("st-id");
       const nameInput = document.getElementById("st-name");
@@ -926,6 +973,7 @@
         submitBtn.textContent = "Тексерілуде...";
 
         try {
+          await rosterReady;
           const tokenCheck = await validateTokenWithFirebase(targetGroup, scannedToken);
           if (!tokenCheck.valid) {
             throw new Error(tokenCheck.reason);
@@ -1540,8 +1588,13 @@
         });
 
         document.getElementById("refresh-btn")?.addEventListener("click", async () => {
-          const remote = await fetchGroupFromFirebase(activeGroup).catch(() => null);
-          if (remote) saveGroupRosterList(activeGroup, remote);
+          try {
+            const remote = await fetchGroupFromFirebase(activeGroup);
+            if (remote) saveGroupRosterList(activeGroup, remote);
+            firebaseLastError = "";
+          } catch (err) {
+            firebaseLastError = err.message || "Firebase-тен оқу қатесі";
+          }
           renderAttendance();
         });
 
@@ -1586,11 +1639,16 @@
         }
 
         if (activeSubView === "attendance" && hasFirebase) {
-          const remote = await fetchGroupFromFirebase(activeGroup).catch(() => null);
-          if (remote) {
-            saveGroupRosterList(activeGroup, remote);
-            renderAttendance();
+          try {
+            const remote = await fetchGroupFromFirebase(activeGroup);
+            if (remote) {
+              saveGroupRosterList(activeGroup, remote);
+              firebaseLastError = "";
+            }
+          } catch (err) {
+            firebaseLastError = err.message || "Firebase-тен оқу қатесі";
           }
+          renderAttendance();
         }
       }, 1000);
     }
