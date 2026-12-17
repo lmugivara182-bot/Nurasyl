@@ -93,9 +93,10 @@
         }
 
         .btn-primary,
-        .btn-secondary {
+        .btn-secondary,
+        .btn-danger {
             display: inline-block;
-            padding: 12px 18px;
+            padding: 11px 16px;
             border-radius: 7px;
             text-decoration: none;
             font-weight: bold;
@@ -126,6 +127,15 @@
 
         .btn-secondary:hover {
             background: #dceaff;
+        }
+
+        .btn-danger {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        .btn-danger:hover {
+            background: #fecaca;
         }
 
         .page-view {
@@ -179,10 +189,10 @@
             margin-top: 6px;
         }
 
-        /* Сіздің бетіңіздің торы (Сол жақта QR, оң жақта басқару мен тізім) */
+        /* Сіздің бетіңіздің торы (Сол жақта QR, оң жақта Firebase тізімі) */
         .owner-grid {
             display: grid;
-            grid-template-columns: 340px 1fr;
+            grid-template-columns: 350px 1fr;
             gap: 28px;
             align-items: start;
         }
@@ -209,7 +219,15 @@
             background: #ffffff;
             border: 2px solid #e2e8f0;
             border-radius: 10px;
+            min-height: 232px;
             width: fit-content;
+        }
+
+        #qrcode img,
+        #qrcode canvas {
+            display: block;
+            width: 200px;
+            height: 200px;
         }
 
         .link-box {
@@ -224,6 +242,29 @@
             text-align: left;
         }
 
+        .panel-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin: 16px 0;
+        }
+
+        .sync-badge {
+            font-size: 12px;
+            font-weight: bold;
+            padding: 5px 10px;
+            border-radius: 6px;
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .sync-badge.err {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
         .submissions-list {
             margin-top: 14px;
             display: flex;
@@ -236,6 +277,16 @@
             border-left: 4px solid #1769c2;
             padding: 14px 16px;
             border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .submission-meta {
+            font-size: 12px;
+            color: #64748b;
+            margin-top: 4px;
         }
 
         /* Оқушының қабылдау беті */
@@ -549,12 +600,12 @@
 </header>
 
 <main>
-    <!-- ==================== СІЗГЕ АРНАЛҒАН БӨЛЕК БЕТ (QR-КОД ОСЫНДА ТҰРАДЫ) ==================== -->
+    <!-- ==================== СІЗГЕ АРНАЛҒАН БӨЛЕК БЕТ (QR-КОД + FIREBASE ТІЗІМІ) ==================== -->
     <div id="view-owner" class="page-view">
         <section class="section">
             <div class="container">
                 <div class="section-header">
-                    <span class="badge-role">Сіздің бетіңіз</span>
+                    <span class="badge-role">Сіздің бетіңіз • Firebase қосылған</span>
                     <h1>Сіздің жұмыс бетіңіз және Оқушыға арналған QR-код</h1>
                 </div>
 
@@ -576,21 +627,29 @@
                         </div>
                     </div>
 
-                    <!-- Оң жақ: Оқушы бетін көру және түскен өтініштер -->
+                    <!-- Оң жақ: Firebase базасынан түскен оқушылар -->
                     <div class="owner-panel">
-                        <h3>Оқушылардан түскен өтініштер</h3>
-                        <p style="color:#64748b; font-size:14px; margin-top:6px;">
-                            Оқушы QR-код арқылы кіріп форманы толтырғанда, ақпарат тікелей <strong>lmugivara182@gmail.com</strong> поштаңызға жіберіледі.
-                        </p>
-
-                        <div style="margin: 16px 0;">
-                            <button class="btn-secondary" id="btnPreviewStudent">Оқушы бетін ашып көру →</button>
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                            <h3>Тіркелген оқушылар (<span id="totalCount">0</span>)</h3>
+                            <span class="sync-badge" id="firebaseStatus">Firebase тексерілуде...</span>
                         </div>
 
-                        <hr style="border:none; border-top:1px solid #e2e8f0; margin:18px 0;">
+                        <p style="color:#64748b; font-size:14px; margin-top:6px;">
+                            Кез келген телефоннан тіркелген оқушылар осы тізімде автоматты түрде пайда болады және <strong>lmugivara182@gmail.com</strong> поштаңызға жіберіледі.
+                        </p>
 
-                        <h4>Осы құрылғыда тіркелген соңғы жазбалар:</h4>
-                        <div class="submissions-list" id="submissionsList"></div>
+                        <div class="panel-toolbar">
+                            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                                <button class="btn-primary" id="btnRefreshFirebase">↻ Тізімді жаңарту</button>
+                                <button class="btn-secondary" id="btnPreviewStudent">Оқушы бетін ашып көру →</button>
+                            </div>
+                        </div>
+
+                        <hr style="border:none; border-top:1px solid #e2e8f0; margin:16px 0;">
+
+                        <div class="submissions-list" id="submissionsList">
+                            <p style="color:#64748b;">Деректер жүктелуде...</p>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -598,7 +657,6 @@
     </div>
 
     <!-- ==================== ОҚУШЫҒА АРНАЛҒАН БӨЛЕК БЕТТЕР ==================== -->
-    <!-- Оқушы беті 1: Қабылдау формасы (QR сканерлегенде алдымен осы ашылады) -->
     <div id="view-student-enroll" class="page-view">
         <section class="section">
             <div class="container">
@@ -614,7 +672,7 @@
                         <p><strong>Ресми телефон:</strong> Колледждің жария ресми нөмірі</p>
                         <p><strong>Email:</strong> <a href="mailto:lmugivara182@gmail.com">lmugivara182@gmail.com</a></p>
                         <p style="margin-top: 14px; color:#475569;">
-                            Деректеріңізді толтырып жіберіңіз. Жоғарғы мәзірден колледждің басқа бөлімдерін де бөлек аша аласыз.
+                            Деректеріңізді толтырып жіберіңіз. Өтініш бірден жүйеге тіркеледі.
                         </p>
                     </div>
 
@@ -623,6 +681,7 @@
                             <input type="hidden" name="_subject" value="SMART COLLEGE: Жаңа оқушы өтініші!">
                             <input type="hidden" name="_captcha" value="false">
                             <input type="text" name="name" id="stName" placeholder="Оқушының аты-жөні" required>
+                            <input type="tel" name="phone" id="stPhone" placeholder="Телефон нөмірі (+7 ...)" required>
                             <input type="email" name="email" id="stEmail" placeholder="Электрондық пошта (Email)" required>
                             <select name="specialty" id="stSpecialty">
                                 <option value="Ақпараттық жүйелер">Мамандық: Ақпараттық жүйелер</option>
@@ -673,7 +732,7 @@
                 <div class="about-top">
                     <img src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=900" alt="Студенттер тобы">
                     <p>
-                        Колледж кәсіптік-техникалық білім беру дәстүрін сақтай отырып, оқу үдерісіне заманауи әдістерді енгізеді. Біздің басты мақсатымыз — теориялық білімді тәжірибелік дағдымен ұштастыратын маман даярлау. Оқу барысында жауапкершілік, адалдық, кәсіби этика және үздіксіз өзін-өзі дамыту құндылықтарына басымдық беріледі. Студенттер оқу зертханаларында жұмыс істеп, жобалық тапсырмалар орындайды. Оқытушылар құрамы білім алушыларға бағыт-бағдар беріп, олардың кәсіби сенімділігін қалыптастырады. Түлектер еңбек нарығының талаптарына бейімделуге және оқуын одан әрі жалғастыруға дайын болады.
+                        Колледж кәсіптік-техникалық білім беру дәстүрін сақтай отырып, оқу үдерісіне заманауи әдістерді енгізеді. Біздің басты мақсатымыз — теориялық білімді тәжірибелік дағдымен ұштастыратын маман даярлау. Оқу барысында жауапкершілік, адалдық, кәсіби этика және үздіксіз өзін-өзі дамыту құндылықтарына басымдық беріледі.
                     </p>
                 </div>
                 <div class="grid-3">
@@ -876,27 +935,45 @@
 
 <script>
     document.addEventListener("DOMContentLoaded", function () {
+        // СІЗДІҢ FIREBASE REALTIME DATABASE МЕКЕНЖАЙЫҢЫЗ
+        const FIREBASE_DB_URL = "https://qr-attendance-1e2df-default-rtdb.europe-west1.firebasedatabase.app";
+        const DB_PATH = "smart_college_enrollments";
+
         const allPages = document.querySelectorAll(".page-view");
         const studentNav = document.getElementById("studentNav");
         const studentNavLinks = document.querySelectorAll("#studentNav a");
-        const STORAGE_KEY = "smart_college_submissions_v1";
 
         // Оқушыға арналған сілтемені анықтау
         const baseUrl = window.location.origin + window.location.pathname;
         const studentUrl = baseUrl + "?student=1";
         document.getElementById("studentShareUrl").textContent = studentUrl;
 
-        // Сіздің бетіңізде QR-кодты автоматты салу
+        // QR-кодты салу
         const qrContainer = document.getElementById("qrcode");
+        let qrRenderedWithLib = false;
+
         if (qrContainer && typeof QRCode !== "undefined") {
-            new QRCode(qrContainer, {
-                text: studentUrl,
-                width: 200,
-                height: 200,
-                colorDark: "#123c75",
-                colorLight: "#ffffff",
-                correctLevel: QRCode.CorrectLevel.H
-            });
+            try {
+                new QRCode(qrContainer, {
+                    text: studentUrl,
+                    width: 200,
+                    height: 200,
+                    colorDark: "#123c75",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+                qrRenderedWithLib = true;
+            } catch (e) {
+                qrRenderedWithLib = false;
+            }
+        }
+
+        if (qrContainer && !qrRenderedWithLib) {
+            const fallbackImg = document.createElement("img");
+            fallbackImg.alt = "Оқушыға арналған QR-код";
+            fallbackImg.src = "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" + encodeURIComponent(studentUrl);
+            qrContainer.innerHTML = "";
+            qrContainer.appendChild(fallbackImg);
         }
 
         // QR-кодты сурет ретінде жүктеп алу
@@ -905,24 +982,138 @@
             const img = qrContainer.querySelector("img");
             const link = document.createElement("a");
             link.download = "student-qr.png";
+
             if (canvas) {
                 link.href = canvas.toDataURL("image/png");
                 link.click();
-            } else if (img) {
+            } else if (img && img.src.startsWith("data:image")) {
                 link.href = img.src;
                 link.click();
+            } else if (img) {
+                window.open(img.src, "_blank", "noopener");
             }
         });
 
         // Сілтемені көшіру
-        document.getElementById("btnCopyLink").addEventListener("click", function () {
-            navigator.clipboard.writeText(studentUrl);
-            this.textContent = "Сілтеме көшірілді ✓";
+        document.getElementById("btnCopyLink").addEventListener("click", async function () {
+            try {
+                await navigator.clipboard.writeText(studentUrl);
+                this.textContent = "Сілтеме көшірілді ✓";
+            } catch {
+                const tempInput = document.createElement("input");
+                tempInput.value = studentUrl;
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                document.execCommand("copy");
+                document.body.removeChild(tempInput);
+                this.textContent = "Сілтеме көшірілді ✓";
+            }
             setTimeout(() => {
                 this.textContent = "Сілтемені көшіру";
             }, 2000);
         });
 
+        // ==================== FIREBASE ФУНКЦИЯЛАРЫ ====================
+        async function saveToFirebase(entry) {
+            const res = await fetch(`${FIREBASE_DB_URL}/${DB_PATH}.json`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(entry)
+            });
+            const data = await res.json();
+            if (!res.ok || (data && data.error)) {
+                throw new Error(data && data.error ? data.error : "Firebase сақтау қатесі");
+            }
+            return data;
+        }
+
+        async function deleteFromFirebase(key) {
+            const res = await fetch(`${FIREBASE_DB_URL}/${DB_PATH}/${key}.json`, {
+                method: "DELETE"
+            });
+            if (!res.ok) {
+                throw new Error("Жою қатесі");
+            }
+        }
+
+        async function loadFromFirebase() {
+            const statusEl = document.getElementById("firebaseStatus");
+            const listEl = document.getElementById("submissionsList");
+            const countEl = document.getElementById("totalCount");
+
+            try {
+                const res = await fetch(`${FIREBASE_DB_URL}/${DB_PATH}.json`);
+                const data = await res.json();
+
+                if (!res.ok || (data && data.error)) {
+                    const errMsg = data && data.error ? data.error : "Рұқсат жоқ (Rules тексеріңіз)";
+                    statusEl.className = "sync-badge err";
+                    statusEl.textContent = "Firebase қатесі: " + errMsg;
+                    listEl.innerHTML = `<p style="color:#991b1b;">Firebase-тен оқу мүмкін болмады: ${errMsg}</p>`;
+                    return;
+                }
+
+                statusEl.className = "sync-badge";
+                statusEl.textContent = "● Firebase қосулы";
+
+                if (!data || typeof data !== "object") {
+                    countEl.textContent = "0";
+                    listEl.innerHTML = `<p style="color:#64748b;">Әзірге тіркелген оқушылар жоқ.</p>`;
+                    return;
+                }
+
+                const entries = Object.entries(data)
+                    .map(([key, val]) => ({ key, ...val }))
+                    .reverse();
+
+                countEl.textContent = String(entries.length);
+
+                listEl.innerHTML = entries.map(it => `
+                    <div class="submission-item">
+                        <div>
+                            <strong>${escapeHtml(it.name || "Аты көрсетілмеген")}</strong>
+                            <span style="color:#1769c2; font-weight:bold;"> — ${escapeHtml(it.specialty || "")}</span>
+                            <div class="submission-meta">
+                                Тел: ${escapeHtml(it.phone || "—")} · Email: ${escapeHtml(it.email || "—")} · Уақыты: ${escapeHtml(it.createdAt || "—")}
+                            </div>
+                            <p style="margin-top:6px; color:#334155;">${escapeHtml(it.message || "")}</p>
+                        </div>
+                        <button class="btn-danger" data-del-key="${it.key}" title="Жазбаны өшіру">Өшіру</button>
+                    </div>
+                `).join("");
+
+                listEl.querySelectorAll("[data-del-key]").forEach(btn => {
+                    btn.addEventListener("click", async function () {
+                        const key = this.getAttribute("data-del-key");
+                        this.disabled = true;
+                        this.textContent = "...";
+                        await deleteFromFirebase(key);
+                        loadFromFirebase();
+                    });
+                });
+            } catch (err) {
+                statusEl.className = "sync-badge err";
+                statusEl.textContent = "Байланыс үзілді";
+                listEl.innerHTML = `<p style="color:#991b1b;">Интернет немесе Firebase байланысын тексеріңіз.</p>`;
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        function formatNow() {
+            const d = new Date();
+            const date = `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
+            const time = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+            return `${date} ${time}`;
+        }
+
+        // ==================== БЕТТЕРДІ АУЫСТЫРУ ====================
         function showPage(pageId, isStudentMode, activeNavId = null) {
             allPages.forEach(p => p.classList.remove("active"));
             const target = document.getElementById(pageId);
@@ -943,9 +1134,6 @@
             window.scrollTo({ top: 0, behavior: "smooth" });
         }
 
-        // URL параметріне қарай бөлек бетті ашу:
-        // ?student=1 болса -> Оқушының беті ашылады
-        // Параметр болмаса -> Сіздің бетіңіз (QR-кодпен бірге) ашылады
         const params = new URLSearchParams(window.location.search);
         const isStudent = params.get("student") === "1";
 
@@ -953,15 +1141,19 @@
             showPage("view-student-enroll", true, "sNavEnroll");
         } else {
             showPage("view-owner", false);
-            renderSubmissions();
+            loadFromFirebase();
+            // Әр 5 секунд сайын жаңа оқушыларды автоматты тексеру
+            setInterval(loadFromFirebase, 5000);
         }
+
+        document.getElementById("btnRefreshFirebase").addEventListener("click", loadFromFirebase);
 
         document.getElementById("logoBtn").addEventListener("click", () => {
             if (isStudent) {
                 showPage("view-student-enroll", true, "sNavEnroll");
             } else {
                 showPage("view-owner", false);
-                renderSubmissions();
+                loadFromFirebase();
             }
         });
 
@@ -1073,29 +1265,7 @@
             });
         });
 
-        // Түскен өтініштерді сіздің бетіңізде көрсету
-        function saveSubmissionLocal(entry) {
-            const existing = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-            existing.unshift(entry);
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(existing.slice(0, 20)));
-        }
-
-        function renderSubmissions() {
-            const listEl = document.getElementById("submissionsList");
-            const items = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-            if (!items.length) {
-                listEl.innerHTML = `<p style="color:#64748b; margin-top:8px;">Әзірге тіркелген жазбалар жоқ.</p>`;
-                return;
-            }
-            listEl.innerHTML = items.map(it => `
-                <div class="submission-item">
-                    <strong>${it.name}</strong> (${it.email}) — <em>${it.specialty}</em>
-                    <p style="margin-top:6px; color:#334155;">${it.message}</p>
-                </div>
-            `).join("");
-        }
-
-        // Оқушы формасын FormSubmit арқылы поштаға жіберу
+        // Оқушы формасын Firebase-ке сақтау + поштаға жіберу
         const enrollForm = document.getElementById("studentEnrollForm");
         enrollForm.addEventListener("submit", async function (event) {
             event.preventDefault();
@@ -1104,38 +1274,37 @@
 
             const payload = {
                 name: document.getElementById("stName").value.trim(),
+                phone: document.getElementById("stPhone").value.trim(),
                 email: document.getElementById("stEmail").value.trim(),
                 specialty: document.getElementById("stSpecialty").value,
-                message: document.getElementById("stMessage").value.trim()
+                message: document.getElementById("stMessage").value.trim(),
+                createdAt: formatNow()
             };
 
             submitBtn.disabled = true;
-            submitBtn.textContent = "Жіберілуде...";
+            submitBtn.textContent = "Тіркелуде...";
 
             try {
-                const response = await fetch(enrollForm.action, {
+                // 1. Firebase Realtime Database-ке сақтау (барлық құрылғыда көрінуі үшін)
+                await saveToFirebase(payload);
+
+                // 2. Поштаға көшірмесін жіберу (FormSubmit)
+                fetch(enrollForm.action, {
                     method: "POST",
                     body: new FormData(enrollForm),
                     headers: { "Accept": "application/json" }
-                });
+                }).catch(() => {});
 
                 statusBox.style.display = "block";
-                if (response.ok) {
-                    saveSubmissionLocal(payload);
-                    statusBox.style.background = "#dcfce7";
-                    statusBox.style.color = "#166534";
-                    statusBox.textContent = "Рақмет! Өтінішіңіз сәтті жіберілді.";
-                    enrollForm.reset();
-                } else {
-                    statusBox.style.background = "#fee2e2";
-                    statusBox.style.color = "#991b1b";
-                    statusBox.textContent = "Қате шықты. Қайта тексеріп көріңіз.";
-                }
+                statusBox.style.background = "#dcfce7";
+                statusBox.style.color = "#166534";
+                statusBox.textContent = "Рақмет! Өтінішіңіз базаға сәтті тіркелді.";
+                enrollForm.reset();
             } catch (err) {
                 statusBox.style.display = "block";
                 statusBox.style.background = "#fee2e2";
                 statusBox.style.color = "#991b1b";
-                statusBox.textContent = "Интернет байланысын тексеріңіз.";
+                statusBox.textContent = "Қате: " + (err.message || "Firebase байланысын тексеріңіз.");
             } finally {
                 submitBtn.disabled = false;
                 submitBtn.textContent = "Өтініш жіберу";
