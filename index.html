@@ -371,8 +371,10 @@
     .kpi span { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
     .kpi strong { font-size: 1.45rem; }
 
-    .admin-layout { display: grid; grid-template-columns: 360px 1fr; gap: 22px; align-items: start; }
+    .admin-layout { display: grid; grid-template-columns: 420px 1fr; gap: 22px; align-items: start; }
+    .admin-left-col { display: flex; flex-direction: column; gap: 22px; }
     .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; margin-bottom: 22px; box-shadow: var(--shadow); }
+    .admin-left-col .table-wrap { margin-bottom: 0; }
     table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
     th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
     th { background: #fafbfd; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; }
@@ -510,39 +512,59 @@
         <div class="kpi-grid" id="adminKpi"></div>
 
         <div class="admin-layout">
-          <div class="card-box">
-            <h3>Добавить новый бокс</h3>
-            <form id="addWarehouseForm">
-              <div class="field">
-                <label for="whRegion">Область</label>
-                <select id="whRegion" required></select>
+          <div class="admin-left-col">
+            <div class="card-box">
+              <h3>Добавить новый бокс</h3>
+              <form id="addWarehouseForm">
+                <div class="field">
+                  <label for="whRegion">Область</label>
+                  <select id="whRegion" required></select>
+                </div>
+                <div class="field">
+                  <label for="whCity">Город</label>
+                  <select id="whCity" required></select>
+                </div>
+                <div class="field">
+                  <label for="whTitle">Название бокса</label>
+                  <input id="whTitle" type="text" placeholder="Бокс S-6 · Восточный" required />
+                </div>
+                <div class="field">
+                  <label for="whZone">Адрес / локация</label>
+                  <input id="whZone" type="text" placeholder="ул. Пушкина, 15" required />
+                </div>
+                <div class="field">
+                  <label for="whArea">Площадь (м²)</label>
+                  <input id="whArea" type="number" min="1" max="500" value="8" required />
+                </div>
+                <div class="field">
+                  <label for="whPrice">Цена в месяц (₸)</label>
+                  <input id="whPrice" type="number" min="500" step="100" value="9600" required />
+                </div>
+                <div class="field">
+                  <label for="whSpec">Ключевое преимущество</label>
+                  <input id="whSpec" type="text" placeholder="Охрана 24/7, сухой пол" required />
+                </div>
+                <button type="submit" class="btn btn-admin btn-full">Добавить бокс</button>
+              </form>
+            </div>
+
+            <div>
+              <h3 style="margin-bottom: 12px;">Заявки на аренду</h3>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Клиент</th>
+                      <th>Google Email</th>
+                      <th>Телефон</th>
+                      <th>Вариант</th>
+                      <th>Время</th>
+                    </tr>
+                  </thead>
+                  <tbody id="adminLeadsBody"></tbody>
+                </table>
               </div>
-              <div class="field">
-                <label for="whCity">Город</label>
-                <select id="whCity" required></select>
-              </div>
-              <div class="field">
-                <label for="whTitle">Название бокса</label>
-                <input id="whTitle" type="text" placeholder="Бокс S-6 · Восточный" required />
-              </div>
-              <div class="field">
-                <label for="whZone">Адрес / локация</label>
-                <input id="whZone" type="text" placeholder="ул. Пушкина, 15" required />
-              </div>
-              <div class="field">
-                <label for="whArea">Площадь (м²)</label>
-                <input id="whArea" type="number" min="1" max="500" value="8" required />
-              </div>
-              <div class="field">
-                <label for="whPrice">Цена в месяц (₸)</label>
-                <input id="whPrice" type="number" min="500" step="100" value="9600" required />
-              </div>
-              <div class="field">
-                <label for="whSpec">Ключевое преимущество</label>
-                <input id="whSpec" type="text" placeholder="Охрана 24/7, сухой пол" required />
-              </div>
-              <button type="submit" class="btn btn-admin btn-full">Добавить бокс</button>
-            </form>
+            </div>
           </div>
 
           <div>
@@ -559,22 +581,6 @@
                   </tr>
                 </thead>
                 <tbody id="adminWarehousesBody"></tbody>
-              </table>
-            </div>
-
-            <h3 style="margin-bottom: 12px;">Заявки на аренду</h3>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Клиент</th>
-                    <th>Google Email</th>
-                    <th>Телефон</th>
-                    <th>Вариант</th>
-                    <th>Время</th>
-                  </tr>
-                </thead>
-                <tbody id="adminLeadsBody"></tbody>
               </table>
             </div>
           </div>
