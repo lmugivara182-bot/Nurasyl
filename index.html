@@ -225,6 +225,23 @@
       font-size: 0.86rem;
     }
 
+    .db-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+    }
+
+    .db-badge.connected {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+    }
+
     .btn {
       display: inline-flex;
       align-items: center;
@@ -620,6 +637,17 @@
     const ADMIN_EMAILS = ["admin@skladoff.kz"];
     const ADMIN_PASSWORD = "Admin2026!";
 
+    // Вставьте сюда конфиг вашего проекта из Firebase Console
+    const FIREBASE_CONFIG = {
+      apiKey: "YOUR_FIREBASE_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
     const REGIONS_DATA = {
       "Жетысуская область": {
         "Талдыкорган": { lat: 45.0185, lng: 78.3712 },
@@ -740,12 +768,17 @@
       });
     }
 
+    function normalizeLeads(list) {
+      if (!Array.isArray(list)) return cloneDefault(defaultLeads);
+      return list.filter((l) => l && (l.name || l.phone || l.unit));
+    }
+
     let session = loadData(STORAGE_KEYS.session, null);
     let registeredUsers = normalizeUsers(loadData(STORAGE_KEYS.registeredUsers, [
       { email: "user@gmail.com", name: "Пользователь Google" }
     ]));
     let warehouses = normalizeWarehouses(loadData(STORAGE_KEYS.warehouses, defaultWarehouses));
-    let leads = loadData(STORAGE_KEYS.leads, defaultLeads);
+    let leads = normalizeLeads(loadData(STORAGE_KEYS.leads, defaultLeads));
 
     let authStep = "user";
     let userMode = "login";
@@ -758,6 +791,8 @@
     let locationMessage = "Выберите область и город или нажмите «Рядом со мной».";
     let authErrorText = "";
     let authInfoText = "";
+    let firebaseStatus = { connected: false, label: "Локальный режим (укажите FIREBASE_CONFIG)" };
+    let firebaseDbApi = null;
 
     function escapeHtml(value) {
       return String(value ?? "")
@@ -773,6 +808,29 @@
       saveItem(STORAGE_KEYS.registeredUsers, registeredUsers);
       saveItem(STORAGE_KEYS.warehouses, warehouses);
       saveItem(STORAGE_KEYS.leads, leads);
+    }
+
+    async function syncSharedCollections(nextWarehouses, nextLeads) {
+      warehouses = normalizeWarehouses(nextWarehouses);
+      leads = normalizeLeads(nextLeads);
+      saveState();
+
+      if (firebaseDbApi?.saveCollections) {
+        try {
+          await firebaseDbApi.saveCollections(warehouses, leads);
+        } catch (err) {
+          console.warn("Firebase RTDB write fallback:", err);
+        }
+      }
+    }
+
+    function refreshActiveSheet() {
+      if (!session) return;
+      if (session.role === "admin") {
+        renderAdmin();
+      } else {
+        renderWarehouses(currentFilter);
+      }
     }
 
     function calcDistanceKm(lat1, lng1, lat2, lng2) {
@@ -1100,6 +1158,7 @@
       appShell.classList.add("active");
 
       document.getElementById("sessionBar").innerHTML = `
+        <span class="db-badge ${firebaseStatus.connected ? "connected" : ""}">${escapeHtml(firebaseStatus.label)}</span>
         <div class="user-chip">
           <strong>${session.role === "admin" ? "Лист администратора" : "Лист пользователя"}</strong>
           <span>·</span>
@@ -1339,18 +1398,22 @@
       if (e.target === modalBackdrop) modalBackdrop.classList.remove("open");
     });
 
-    bookingForm.addEventListener("submit", (e) => {
+    bookingForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const now = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-      leads.unshift({
-        id: Date.now(),
-        name: document.getElementById("userName").value.trim(),
-        email: session?.email || "—",
-        phone: document.getElementById("userPhone").value.trim(),
-        unit: selectedUnit.value,
-        createdAt: `Сегодня, ${now}`
-      });
-      saveState();
+      const nextLeads = [
+        {
+          id: Date.now(),
+          name: document.getElementById("userName").value.trim(),
+          email: session?.email || "—",
+          phone: document.getElementById("userPhone").value.trim(),
+          unit: selectedUnit.value,
+          createdAt: `Сегодня, ${now}`
+        },
+        ...leads
+      ];
+      await syncSharedCollections(warehouses, nextLeads);
+      if (session?.role === "admin") renderAdmin();
       successMsg.style.display = "block";
       setTimeout(() => {
         modalBackdrop.classList.remove("open");
@@ -1358,15 +1421,15 @@
       }, 900);
     });
 
-    window.setWarehouseStatus = function (id, nextStatus) {
-      warehouses = warehouses.map((item) => item.id === id ? { ...item, status: nextStatus } : item);
-      saveState();
+    window.setWarehouseStatus = async function (id, nextStatus) {
+      const nextWarehouses = warehouses.map((item) => item.id === id ? { ...item, status: nextStatus } : item);
+      await syncSharedCollections(nextWarehouses, leads);
       renderAdmin();
     };
 
-    window.deleteWarehouse = function (id) {
-      warehouses = warehouses.filter((item) => item.id !== id);
-      saveState();
+    window.deleteWarehouse = async function (id) {
+      const nextWarehouses = warehouses.filter((item) => item.id !== id);
+      await syncSharedCollections(nextWarehouses, leads);
       renderAdmin();
     };
 
@@ -1374,7 +1437,7 @@
       populateRegionCitySelectors();
     });
 
-    document.getElementById("addWarehouseForm").addEventListener("submit", (e) => {
+    document.getElementById("addWarehouseForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const region = document.getElementById("whRegion").value;
       const city = document.getElementById("whCity").value;
@@ -1388,20 +1451,23 @@
       const jitterLat = ((warehouses.length % 5) - 2) * 0.008;
       const jitterLng = (((warehouses.length + 1) % 5) - 2) * 0.011;
 
-      warehouses.unshift({
-        id: Date.now(),
-        region,
-        city,
-        title,
-        zone,
-        area,
-        pricePerMonth,
-        lat: cityCoords.lat + jitterLat,
-        lng: cityCoords.lng + jitterLng,
-        status: "free",
-        specs: [spec]
-      });
-      saveState();
+      const nextWarehouses = [
+        {
+          id: Date.now(),
+          region,
+          city,
+          title,
+          zone,
+          area,
+          pricePerMonth,
+          lat: cityCoords.lat + jitterLat,
+          lng: cityCoords.lng + jitterLng,
+          status: "free",
+          specs: [spec]
+        },
+        ...warehouses
+      ];
+      await syncSharedCollections(nextWarehouses, leads);
       e.target.reset();
       document.getElementById("whArea").value = "8";
       document.getElementById("whPrice").value = "9600";
@@ -1409,10 +1475,8 @@
       renderAdmin();
     });
 
-    document.getElementById("resetDemoBtn").addEventListener("click", () => {
-      warehouses = cloneDefault(defaultWarehouses);
-      leads = cloneDefault(defaultLeads);
-      saveState();
+    document.getElementById("resetDemoBtn").addEventListener("click", async () => {
+      await syncSharedCollections(cloneDefault(defaultWarehouses), cloneDefault(defaultLeads));
       renderAdmin();
     });
 
@@ -1461,7 +1525,78 @@
       `).join("");
     }
 
+    async function initFirebaseRealtimeDatabase() {
+      const hasConfig =
+        FIREBASE_CONFIG.databaseURL &&
+        !FIREBASE_CONFIG.databaseURL.includes("YOUR_PROJECT_ID") &&
+        FIREBASE_CONFIG.apiKey &&
+        !FIREBASE_CONFIG.apiKey.includes("YOUR_FIREBASE_API_KEY");
+
+      if (!hasConfig) {
+        firebaseStatus = { connected: false, label: "Локальный режим (укажите FIREBASE_CONFIG)" };
+        renderView();
+        return;
+      }
+
+      try {
+        const [{ initializeApp }, { getDatabase, ref, set, onValue }] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js")
+        ]);
+
+        const app = initializeApp(FIREBASE_CONFIG);
+        const db = getDatabase(app);
+        const warehousesRef = ref(db, "skladoff/warehouses");
+        const leadsRef = ref(db, "skladoff/leads");
+
+        firebaseDbApi = {
+          async saveCollections(nextWarehouses, nextLeads) {
+            await Promise.all([
+              set(warehousesRef, nextWarehouses),
+              set(leadsRef, nextLeads)
+            ]);
+          }
+        };
+
+        firebaseStatus = { connected: true, label: "Firebase RTDB подключена" };
+        renderView();
+
+        onValue(warehousesRef, (snap) => {
+          const val = snap.val();
+          if (Array.isArray(val) && val.length > 0) {
+            warehouses = normalizeWarehouses(val);
+          } else {
+            set(warehousesRef, warehouses).catch(() => {});
+          }
+          saveItem(STORAGE_KEYS.warehouses, warehouses);
+          refreshActiveSheet();
+        }, (err) => {
+          console.warn("Firebase warehouses listener error:", err);
+          firebaseStatus = { connected: false, label: "RTDB: проверьте Rules" };
+          renderView();
+        });
+
+        onValue(leadsRef, (snap) => {
+          const val = snap.val();
+          if (Array.isArray(val)) {
+            leads = normalizeLeads(val);
+          } else {
+            set(leadsRef, leads).catch(() => {});
+          }
+          saveItem(STORAGE_KEYS.leads, leads);
+          refreshActiveSheet();
+        }, (err) => {
+          console.warn("Firebase leads listener error:", err);
+        });
+      } catch (err) {
+        console.warn("Firebase init error:", err);
+        firebaseStatus = { connected: false, label: "Локальный режим (ошибка RTDB)" };
+        renderView();
+      }
+    }
+
     renderView();
+    initFirebaseRealtimeDatabase();
   </script>
 </body>
 </html>
